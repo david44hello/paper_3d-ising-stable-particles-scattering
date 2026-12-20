@@ -1,0 +1,77 @@
+-- Copyright (C) Dave Goel 2026--now. Licensed under the Apache License 2.0; see LICENSE.
+module
+
+import IsingStableParticles
+
+#check @IsingStableParticles.main_wightman_theory
+#print axioms IsingStableParticles.main_wightman_theory
+#check @IsingStableParticles.main_isolated_mass_shells
+#print axioms IsingStableParticles.main_isolated_mass_shells
+#check @IsingStableParticles.main_spin_covariance_asymptotic
+#print axioms IsingStableParticles.main_spin_covariance_asymptotic
+#check @IsingStableParticles.main_scattering_isometries
+#print axioms IsingStableParticles.main_scattering_isometries
+#check @IsingStableParticles.main_two_particle_continuum
+#print axioms IsingStableParticles.main_two_particle_continuum
+#check @IsingStableParticles.bulk_scaling_limit
+#print axioms IsingStableParticles.bulk_scaling_limit
+#check @IsingStableParticles.exterior_boundary_comparison
+#print axioms IsingStableParticles.exterior_boundary_comparison
+#check @IsingStableParticles.torus_state_count
+#print axioms IsingStableParticles.torus_state_count
+#check @IsingStableParticles.cylinder_bulk_comparison
+#print axioms IsingStableParticles.cylinder_bulk_comparison
+#check @IsingStableParticles.cylinder_trace_bound
+#print axioms IsingStableParticles.cylinder_trace_bound
+#check @IsingStableParticles.cylinder_sharp_gap
+#print axioms IsingStableParticles.cylinder_sharp_gap
+#check @IsingStableParticles.flat_packets_orthonormal_translates
+#print axioms IsingStableParticles.flat_packets_orthonormal_translates
+#check @IsingStableParticles.all_shells_below_threshold
+#print axioms IsingStableParticles.all_shells_below_threshold
+#check @IsingStableParticles.haag_ruelle_scattering
+#print axioms IsingStableParticles.haag_ruelle_scattering
+#check @IsingStableParticles.cutoff_diagonal_limit
+#print axioms IsingStableParticles.cutoff_diagonal_limit
+#check @IsingStableParticles.lipschitz_cov_majorant_bound
+#print axioms IsingStableParticles.lipschitz_cov_majorant_bound
+#check @IsingStableParticles.reflection_cs_contraction
+#print axioms IsingStableParticles.reflection_cs_contraction
+#check @IsingStableParticles.two_scale_decay_iteration
+#print axioms IsingStableParticles.two_scale_decay_iteration
+#check @IsingStableParticles.two_shell_iter_decay
+#print axioms IsingStableParticles.two_shell_iter_decay
+#check @IsingStableParticles.odds_mono_event_log_ratio
+#print axioms IsingStableParticles.odds_mono_event_log_ratio
+#check @IsingStableParticles.monotone_class_theorem
+#print axioms IsingStableParticles.monotone_class_theorem
+#check @IsingStableParticles.transfer_trace_power_tail
+#print axioms IsingStableParticles.transfer_trace_power_tail
+#check @IsingStableParticles.doubling_log_trace_identity
+#print axioms IsingStableParticles.doubling_log_trace_identity
+#check @IsingStableParticles.quartic_trace_diff_bound
+#print axioms IsingStableParticles.quartic_trace_diff_bound
+#check @IsingStableParticles.binom_filter_basic_bounds
+#print axioms IsingStableParticles.binom_filter_basic_bounds
+#check @IsingStableParticles.binom_filter_hoeffding_tails
+#print axioms IsingStableParticles.binom_filter_hoeffding_tails
+#check @IsingStableParticles.quadruple_nonvacuum_count
+#print axioms IsingStableParticles.quadruple_nonvacuum_count
+#check @IsingStableParticles.dyadic_count_iteration
+#print axioms IsingStableParticles.dyadic_count_iteration
+#check @IsingStableParticles.linear_growth_factorial_bound
+#print axioms IsingStableParticles.linear_growth_factorial_bound
+#check @IsingStableParticles.spatial_fourier_orthonormal_square
+#print axioms IsingStableParticles.spatial_fourier_orthonormal_square
+#check @IsingStableParticles.sampling_rank_contradiction
+#print axioms IsingStableParticles.sampling_rank_contradiction
+#check @IsingStableParticles.yukawa_radial_laplace_integral
+#print axioms IsingStableParticles.yukawa_radial_laplace_integral
+#check @IsingStableParticles.wightman_null_left_ideal
+#print axioms IsingStableParticles.wightman_null_left_ideal
+#check @IsingStableParticles.minkowski_reverse_cauchy_schwarz
+#print axioms IsingStableParticles.minkowski_reverse_cauchy_schwarz
+#check @IsingStableParticles.lorentz_interp_spacelike
+#print axioms IsingStableParticles.lorentz_interp_spacelike
+#check @IsingStableParticles.two_particle_mass_support
+#print axioms IsingStableParticles.two_particle_mass_support
