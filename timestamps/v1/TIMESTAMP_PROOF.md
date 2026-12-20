@@ -9,7 +9,7 @@ Only 32-byte SHA-256 hashes left the author's workstation to obtain these proofs
 - **Proof Package Generated:** `2026-12-20 04:39:50 UTC`
 - **Manifest (`SHA256SUMS.txt`) SHA-256:** `1ea17494392dca1b52250a1c47ddc168efacc5e9e39035a249250721243d5a0a`
 - **RFC 3161 Trusted Timestamp (Instant UTC):** **VERIFIED — 2026-12-20 04:39:44 UTC** (signed by DigiCert, serial `0x5A720F93555936A194B0EE94C6CD0EA6`; verified locally with OpenSSL against system CA root bundle)
-- **OpenTimestamps (Bitcoin Blockchain):** **Pending Bitcoin confirmation — submitted 2026-12-20 04:39 UTC** (4 public Bitcoin calendar(s) committed; Bitcoin block inclusion typically completes in 1–2 hours; not yet Bitcoin-confirmed)
+- **OpenTimestamps (Bitcoin Blockchain):** **Confirmed in Bitcoin block #980879 at 2026-12-20 05:03:07 UTC** (block hash `00000000000000000001551d822e16a9c4179aed9e507fc0281857a03b326499`; cryptographically verified merkle root)
 
 ## Certified Files & Exact SHA-256 Fingerprints
 | File | Size (bytes) | SHA-256 |
@@ -20,8 +20,8 @@ Only 32-byte SHA-256 hashes left the author's workstation to obtain these proofs
 ## Cryptographic Proof Files in This Folder
 - **RFC 3161 (`.tsr`):** `SHA256SUMS.txt.tsr` certifies `SHA256SUMS.txt` (SHA-256 `1ea17494392dca1b52250a1c47ddc168efacc5e9e39035a249250721243d5a0a`) at **`2026-12-20 04:39:44 UTC`** via DigiCert (`http://timestamp.digicert.com`), status: **VERIFIED**.
 - **RFC 3161 (`.tsr`):** `3d_ising_stable_particles_scattering_v1.pdf.tsr` certifies `3d_ising_stable_particles_scattering_v1.pdf` (SHA-256 `6fbf289ccc5ba830f0171e340c075862476a895085220cf2e6cbdbaeae5335c2`) at **`2026-12-20 04:39:44 UTC`** via DigiCert (`http://timestamp.digicert.com`), status: **VERIFIED**.
-- **OpenTimestamps (`.ots`):** `SHA256SUMS.txt.ots` certifies `SHA256SUMS.txt` (SHA-256 `1ea17494392dca1b52250a1c47ddc168efacc5e9e39035a249250721243d5a0a`) — **Pending Bitcoin confirmation — submitted 2026-12-20 04:39 UTC** (calendars: `https://alice.btc.calendar.opentimestamps.org`, `https://bob.btc.calendar.opentimestamps.org`, `https://btc.calendar.catallaxy.com`, `https://finney.calendar.eternitywall.com`).
-- **OpenTimestamps (`.ots`):** `3d_ising_stable_particles_scattering_v1.pdf.ots` certifies `3d_ising_stable_particles_scattering_v1.pdf` (SHA-256 `6fbf289ccc5ba830f0171e340c075862476a895085220cf2e6cbdbaeae5335c2`) — **Pending Bitcoin confirmation — submitted 2026-12-20 04:39 UTC** (calendars: `https://alice.btc.calendar.opentimestamps.org`, `https://bob.btc.calendar.opentimestamps.org`, `https://btc.calendar.catallaxy.com`, `https://finney.calendar.eternitywall.com`).
+- **OpenTimestamps (`.ots`):** `SHA256SUMS.txt.ots` certifies `SHA256SUMS.txt` (SHA-256 `1ea17494392dca1b52250a1c47ddc168efacc5e9e39035a249250721243d5a0a`) — **Confirmed in Bitcoin block #980879 at `2026-12-20 05:03:07 UTC`** (block `00000000000000000001551d822e16a9c4179aed9e507fc0281857a03b326499`).
+- **OpenTimestamps (`.ots`):** `3d_ising_stable_particles_scattering_v1.pdf.ots` certifies `3d_ising_stable_particles_scattering_v1.pdf` (SHA-256 `6fbf289ccc5ba830f0171e340c075862476a895085220cf2e6cbdbaeae5335c2`) — **Confirmed in Bitcoin block #980879 at `2026-12-20 05:03:07 UTC`** (block `00000000000000000001551d822e16a9c4179aed9e507fc0281857a03b326499`).
 
 ## Public Links & Third-Party Web Archives
 - **GitHub:** https://github.com/david44hello/paper_3d-ising-stable-particles-scattering/tree/v1
