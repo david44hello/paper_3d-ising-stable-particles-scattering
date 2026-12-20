@@ -1,0 +1,2 @@
+96a23756e85c6f34c98a4aa766d011d23741c83864aa16870d9e9fcbd372fabd  SHA256SUMS
+6fbf289ccc5ba830f0171e340c075862476a895085220cf2e6cbdbaeae5335c2  3d_ising_stable_particles_scattering_v1.pdf
