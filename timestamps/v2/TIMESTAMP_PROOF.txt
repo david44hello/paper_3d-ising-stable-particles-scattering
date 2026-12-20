@@ -11,7 +11,7 @@ Timestamp Status at a Glance
 - Proof Package Generated: 2026-12-20 12:08:14 UTC
 - Manifest (SHA256SUMS.txt) SHA-256: eabd69afe8c70817a7d3ae90641533d5f5a957aff1912c8cb4d4fcfe5f855771
 - RFC 3161 Trusted Timestamp (Instant UTC): VERIFIED — 2026-12-20 12:08:08 UTC (signed by DigiCert, serial 0x6C562D2F6A78C1A747503087D9372A97; verified locally with OpenSSL against system CA root bundle)
-- OpenTimestamps (Bitcoin Blockchain): Pending Bitcoin confirmation — submitted 2026-12-20 12:08 UTC (4 public Bitcoin calendar(s) committed; Bitcoin block inclusion typically completes in 1–2 hours; not yet Bitcoin-confirmed)
+- OpenTimestamps (Bitcoin Blockchain): Confirmed in Bitcoin block #980924 at 2026-12-20 12:34:03 UTC (block hash 0000000000000000000189de93092b9cb87bff604946be479b5739d04aabe63c; cryptographically verified merkle root)
 
 Certified Files & Exact SHA-256 Fingerprints
 --------------------------------------------
@@ -50,8 +50,8 @@ Cryptographic Proof Files in This Folder
 ----------------------------------------
 - RFC 3161 (.tsr): SHA256SUMS.txt.tsr certifies SHA256SUMS.txt (SHA-256 eabd69afe8c70817a7d3ae90641533d5f5a957aff1912c8cb4d4fcfe5f855771) at 2026-12-20 12:08:08 UTC via DigiCert (http://timestamp.digicert.com), status: VERIFIED.
 - RFC 3161 (.tsr): 3d_ising_stable_particles_scattering_v2.pdf.tsr certifies 3d_ising_stable_particles_scattering_v2.pdf (SHA-256 8f654e49e103ffc491721b96d536bb30dc07007e471bbccb673b866a43cacc8a) at 2026-12-20 12:08:08 UTC via DigiCert (http://timestamp.digicert.com), status: VERIFIED.
-- OpenTimestamps (.ots): SHA256SUMS.txt.ots certifies SHA256SUMS.txt (SHA-256 eabd69afe8c70817a7d3ae90641533d5f5a957aff1912c8cb4d4fcfe5f855771) — Pending Bitcoin confirmation — submitted 2026-12-20 12:08 UTC (calendars: https://alice.btc.calendar.opentimestamps.org, https://bob.btc.calendar.opentimestamps.org, https://btc.calendar.catallaxy.com, https://finney.calendar.eternitywall.com).
-- OpenTimestamps (.ots): 3d_ising_stable_particles_scattering_v2.pdf.ots certifies 3d_ising_stable_particles_scattering_v2.pdf (SHA-256 8f654e49e103ffc491721b96d536bb30dc07007e471bbccb673b866a43cacc8a) — Pending Bitcoin confirmation — submitted 2026-12-20 12:08 UTC (calendars: https://alice.btc.calendar.opentimestamps.org, https://bob.btc.calendar.opentimestamps.org, https://btc.calendar.catallaxy.com, https://finney.calendar.eternitywall.com).
+- OpenTimestamps (.ots): SHA256SUMS.txt.ots certifies SHA256SUMS.txt (SHA-256 eabd69afe8c70817a7d3ae90641533d5f5a957aff1912c8cb4d4fcfe5f855771) — Confirmed in Bitcoin block #980924 at 2026-12-20 12:34:03 UTC (block 0000000000000000000189de93092b9cb87bff604946be479b5739d04aabe63c).
+- OpenTimestamps (.ots): 3d_ising_stable_particles_scattering_v2.pdf.ots certifies 3d_ising_stable_particles_scattering_v2.pdf (SHA-256 8f654e49e103ffc491721b96d536bb30dc07007e471bbccb673b866a43cacc8a) — Confirmed in Bitcoin block #980924 at 2026-12-20 12:34:03 UTC (block 0000000000000000000189de93092b9cb87bff604946be479b5739d04aabe63c).
 
 Public Links & Third-Party Web Archives
 ---------------------------------------
