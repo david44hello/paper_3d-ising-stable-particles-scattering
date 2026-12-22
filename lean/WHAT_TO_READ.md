@@ -1,0 +1,106 @@
+# Guide to the Lean 4 Formalization
+
+This guide says which Lean statement stands for which result of the paper, which cited results are assumed, and where the Lean proof uses a different self-contained route.
+
+All ten numbered results are proved in Lean from cited results, in one theorem: `IsingStableParticles.main_results_all_10_from_cited_inputs_Froehlich_and_SNAG` (in `IsingStableParticles/Paper/Statements.lean`; the first 132 of the 208 statements are in `IsingStableParticles/Paper/StatementsPart1.lean`, which that file imports). Every one of the 208 declarations in the library depends exclusively on Lean's three standard kernel axioms (`propext`, `Classical.choice`, `Quot.sound`), with zero custom axioms.
+
+## The Compared Theorem
+
+`RegistryChallenge.lean` states one theorem, `stable_particles_and_scattering_from_cited_results`, together with all its definitions. It imports only Mathlib and leaves the proof open. `RegistrySolution.lean` proves it from the library theorem `main_results_all_10_from_cited_inputs_Froehlich_and_SNAG`. Both theorems have the same hypotheses, word for word. The compared one states Theorem 1.1(a)–(e), Theorems 2.1 and 3.1 and Propositions 5.3 and 5.4, scattering included. It leaves out Theorem 4.1 and Lemmas 4.2, 4.3, 4.4 and 5.2, which only the library theorem states. In the table below, the compared theorem has every part except `PART III` and `G4`. The labels are the same in both files.
+
+The definitions in `RegistryChallenge.lean` are copies of those in `IsingStableParticles/Defs/`, with shorter comments. The lines of the statement are filled up further than in the library, and nothing else in its hypotheses is changed. The comparator checks that both files mean the same term by term.
+
+## 1. Where Each Numbered Result Appears in the Main Theorem
+
+| Printed result | Place in `main_results_all_10_from_cited_inputs_Froehlich_and_SNAG` |
+|---|---|
+| The Ising law on `ℤ³` | `PART I-0` |
+| Theorem 2.1 | `PART I`, and `PART I-b` and `PART I-c` for the law on `S'(ℝ³)` |
+| Theorem 3.1 | `PART II` |
+| Lemmas 4.3 and 4.4, Theorem 4.1, Lemma 4.2 (in this order) | `PART III` |
+| Theorem 1.1(a): Wightman theory, unique vacuum, gap `m`, non-Gaussian | `PART IV`, `G1`, `G2`, `G3` |
+| Lemma 5.2 | `G4` |
+| Proposition 5.3 and Theorem 1.1(b) | `G5` |
+| Theorem 1.1(c): covariance and residue | `G6` |
+| Proposition 5.4 and Theorem 1.1(d) | `G7`, `G8` |
+| Theorem 1.1(e): two-particle continuum | `G9` |
+
+## 2. Cited Inputs, Parameters, and Proof Notes
+
+The infinite-volume lattice laws `μ_k`, the limiting random field on Schwartz tests, and its reflection Hilbert space `H_OS` are constructed inside Lean. The Wightman theory is obtained from them by the cited reconstruction theorem. The limiting law on `S'(ℝ³)` comes from the cited continuity theorem (with strong-topology continuity and Borel measurability of the lattice field maps proved in Lean). The theorem with all ten results takes the following as given. The older conditional theorems keep their own named structure hypotheses.
+
+- **What is taken as given (parameters):** The numbers and functions `χ`, `ξ`, `β_c`, `s_scale` (`s_R`), `G_c`, `G_β`, `A`, and `Δ` are arbitrary parameters satisfying the cited properties stated in the premises (`β_regime` requires `β_k < β_c` with `β_k → β_c` without assuming monotonicity, and Lean does not define `χ` and `ξ` as lattice sums over `G_β` or `β_c` as the critical point). This is more general than the paper. The cited results say that the physical values satisfy the stated premise bundle.
+- **Cited earlier papers of the same author (`D. Goel`):**
+  - `[Hot]` Zero-field high-temperature thermal scaling limit and exponential decay: D. Goel, *3D Ising Field Theory Proven Unique with a Mass Gap Above the Curie Point*, Zenodo `doi:10.5281/zenodo.25438018` (2026) (`Thm 1.1`, `Prop. 3.3`, `Thm 7.1`, `(8.1)`).
+  - `[Mag]` Critical-temperature magnetic scaling limit and gap: D. Goel, *Any Magnetic Field Opens a 3D Ising Mass Gap and Pins Down Critical Exponents*, Hexagon `2612.03270v2` (2026) (`§2`, `Thms 1.1` & `1.2`, `(2.3)`, and proof of `Thm 1.1` for the fourth cumulant).
+  - `[Therm]` Scale comparisons and local-test pin estimate: D. Goel, *Thermal Critical Exponents and Hyperscaling Proved for 3D Ising Magnets*, Hexagon `2612.03280v1` (2026) (`(1.3)–(1.5)`, `Lemma 2.3`).
+- **Cited external results of other authors:**
+  - `[Huang]` Critical CFT limit and bounded-ratio comparison: T. C. Huang (contributor), *Construction of the three-dimensional Ising conformal field theory*, Hexagon `2612.02399v2` (2026) (`1/2 < Δ < 3/4`, `Thm 1.1` — where the strict negativity of the fourth cumulant on every four nonzero nonnegative smooth compact tests is `Thm 1.1`, part 1, last sentence, p. 4 — and `Cor. 14.10`).
+  - `[DSS]` Signed-field correlation and boundary-influence inequalities: J. Ding, J. Song, and R. Sun, `arXiv:2107.09243v3` (2022) (`Thm 1.1`, `Cor. 1.3`).
+  - `[ADS]` Vanishing critical plus magnetization: M. Aizenman, H. Duminil-Copin, and V. Sidoravicius, `arXiv:1311.1937v3` (2014).
+  - **Griffiths inequalities and positive association (textbook, in blocks `(1)` and `(2)`):** R. B. Griffiths, *Correlations in Ising ferromagnets. I–III*, J. Math. Phys. **8** (1967), 478–489, and Comm. Math. Phys. **6** (1967), 121–127; FKG positive association.
+  - **Kolmogorov extension with Lévy's continuity theorem** (Bochner–Minlos, in the thermal regime; explicit continuity at `0` is proved in Lean): R. A. Minlos, *Generalized random processes and their extension in measure*, Trudy Moskov. Mat. Obšč. **8** (1959), 497–518; I. M. Gel'fand and N. Ya. Vilenkin, *Generalized Functions*, Vol. 4 (1964).
+  - **Input 1 (Reconstruction):** J. Fröhlich, *Verification of Axioms for Euclidean and Relativistic Fields and Haag's Theorem in a Class of P(φ)₂-Models*, Ann. Inst. H. Poincaré A **21** (1974), 271–317, Theorem 2.6 with its Remark (citing K. Osterwalder and R. Schrader, *Comm. Math. Phys.* **31** (1973) and **42** (1975)). Printed for `d = 2`, used for `d = 3` by the sentence on p. 273: *"The results of Sections 1 and 2 do not depend on the value of d"*. Every clause is printed there, or is one textbook step from what is printed there:
+    - *Printed:* Wightman axioms (`a1`), cyclicity, locality, space and time shifts, Schwinger equals Wightman at Euclidean points (`e4`), and equality of the reconstructed Hilbert space, `H`, and `P` with those of the Osterwalder–Schrader construction.
+    - *One textbook step from what is printed:* boosts `B₁, B₂` (restrict the Poincaré representation to a one-parameter group); `a2` (a continuous multilinear form is bounded by seminorms); `a3` (uniqueness of the Fourier transform of a finite measure); `b` (spectral theorem); `c4` (nuclear theorem and symmetry of `S`); `d1` (analytic away from coincident points, so continuous); `d2` (partition of unity); `e1, e2` (holomorphic in the forward tube); `e3` (boundary values in the tube).
+    - *Clause `c3` (density of joint ordered compact tests):* Fröhlich's Remark only sketches this step, so here is the argument. Let `ψ` be orthogonal to all vectors made from smooth compact tests with ordered times `0 < t₁ < … < t_n`. For each `n`, the function `⟨ψ, φ(x₁, it₁) … φ(x_n, it_n) Ω⟩` is continuous there, so it vanishes for all ordered times. It is holomorphic in the time variables on the forward tube, so it vanishes on the whole tube. Its boundary values are `⟨ψ, φ(f₁) … φ(f_n) Ω⟩`, so these vanish for all tests. The vacuum is cyclic, so `ψ = 0`. Section 5.1 of the paper reduces to compactly supported ordered tests by cutoff and approximation. Here this is part of Input 1.
+    - *Hypotheses of Input 1:* Axiom `C1` is stated as an `L¹` bound for all times; by `L¹`–`L^∞` duality this implies the printed condition near `t₁ = t₂`. The moment growth hypothesis `(H1)` is kept as an extra hypothesis, although the source does not ask for it.
+  - **Input 2 (SNAG):** Joint spectral theorem for a strongly continuous unitary representation of `ℝ³`: B. Bekka and P. de la Harpe, `arXiv:1912.07262`, Theorem 2.C.2 (1).
+  - **Input 3 (Lévy continuity on `S'(ℝ³)`):** H. Biermé, O. Durieu, and Y. Wang, *Generalized random fields and Lévy's continuity theorem on the space of tempered distributions*, `arXiv:1706.09326v1`, Theorem 2.3 (strong dual topology and Borel `σ`-field on `SchwartzMap (ℝ × ℝ × ℝ) ℝ →L[ℝ] ℝ`; continuity and Borel measurability of the lattice field maps `fieldDist k` are proved in Lean in `sec2_thm21_lattice_field_dist_continuous_and_sprime_convergence`).
+- **Method followed in Section 4 (not a hypothesis):**
+  - Torus state-counting doubling method: OpenAI, *An Isolated Particle Pole for the Two-Dimensional O(3) Spin Field*, manuscript of October 4, 2026, result family 215 (`[Othree]` in the paper's list of references); J. Jiang and F. R. Klausen, `arXiv:2612.28882v1` (2026).
+- **Identification of `H` with `H_OS`:**
+  - Clause `G1` proves that the `ℝ`-linear isometry `j : H →L[ℝ] H_OS` is surjective (`Function.Surjective j`) and intertwines multiplication by `i`, the vacuum (`j Ω = oneVec`), the semigroup (`j (R_t t u) = S_semi t (j u)`), spatial translations (`j (U (a, 0) u) = ι (G ∘ transΩ (a, 0))` for `G ∈ 𝒜_cyl, j u = ι G`), and centered linear smears. This identifies the reconstructed Wightman Hilbert space `H` with the reflection space `H_OS` of Section 2 (matching Section 5.1 of the paper), so Lemma 5.2 and Propositions 5.3–5.4 hold literally on `H_OS`.
+- **Different self-contained proofs used in Lean:**
+  - In Section 5.2, boost-only spectral decomposition and Hahn–Hellinger multiplicity families replace the direct-integral decomposition of the paper.
+  - In Section 5.3, radial smoothing and reflection positivity replace the Wightman-function route to the Källén–Lehmann mass formula `(5.3)`.
+  - In Section 5.4, small-boost linear phase interpolation plus finite-step continuation replaces interpolated phases for large boosts.
+- **Conventions and cross-references:**
+  - The paper uses the first coordinate as Euclidean time; the Lean formalization uses the third coordinate.
+  - Cross-references of the form `#N` (for example `#60` or `#76`) in comments and `CLAIM_MAP.tsv` refer to the `N`-th declaration of `CLAIM_MAP.tsv`, on line `N + 1` of that file.
+- **Theorem 1.1(e), Lemma 5.2, and Lemma 4.2 wording notes:**
+  - In Theorem 1.1(e) (`G9`), no pair of particles from the shells in `[m, 2m)` (`ψ, φ ∈ K₁`) has mass below `2m`, and pairs of the lightest mass (`K_m`) fill `[2m, ∞)` with an absolutely continuous (atomless) mass distribution.
+  - Lemma 5.2 as printed says "unless there are finitely many shells of finite multiplicity, ..."; for `b < 2m` the first case always holds (by `G5`), and the content of the lemma is the flat-packet construction `G4`.
+  - In Lemma 4.2 (`PART III`), every bulk center `x ∈ ℤ³` is covered; in the cylinder and periodic cube the box sits at one canonical centered placement (other placements follow by torus translation).
+- **Preserved limits of the paper's claims:** Covers both massive regimes (thermal `β ↑ β_c` at every fixed `u ∈ ℝ` including `u = 0`, and critical magnetic `β = β_c` at `u ≠ 0`); does not treat the ordered phase (`β > β_c`), simplicity of the lightest mass, existence or absence of secondary bound states below `2m`, asymptotic completeness, or nontriviality (`W_in ≠ W_out`); allows accumulation of mass shells at `2m`.
+
+## 3. Organization of the 208 Library Declarations
+
+See [CLAIM_MAP.tsv](CLAIM_MAP.tsv) for the table of all declarations (rows 2 to 209 are the library, row 210 is the compared theorem) and [AUDIT.md](AUDIT.md) for the exact kernel axiom report of every declaration. The 208 declarations consist of:
+
+- **Main unified closures from cited inputs (`PROVED FROM CITED INPUTS`):**
+  - `main_results_all_10_from_cited_inputs_Froehlich_and_SNAG`: proves all ten numbered results (Theorems 1.1(a)–(e), 2.1, 3.1, 4.1; Lemmas 4.2, 4.3, 4.4, 5.2; Propositions 5.3, 5.4) on one shared 3D Ising free-cube scaling limit `μ_k`, limiting field and Borel law on `S'(ℝ³)`, and reconstructed Wightman theory.
+  - `thm21_thm31_thm41_lem42_43_44_from_cited_inputs`: proves Theorems 2.1 (Schwartz tests), 3.1, 4.1, and Lemmas 4.2–4.4 from cited inputs for Sections 2–4 alone.
+  - Section-level closures: `sec2_group1_closed_theorem21_from_cited_inputs` (Section 2), `sec3_group2_closed_theorem31_from_J1_to_J7` (Section 3), and `sec4_groups3_and_4_closed_from_gibbs_huang_and_thm31` (Section 4).
+- **Standalone and bridge components organized by paper section (158 standalone proofs with mathematical premises plus 31 intermediate bridges):**
+  - *Section 2 (Bulk scaling limit, reflection positivity, and `S'(ℝ³)` law):* finite ferromagnetic Ising FKG/Ahlswede–Daykin positive association, Griffiths' first inequality, tilt-integration log-Laplace and Schur variance bounds, Prokhorov construction of infinite-volume free-cube laws `μ_k`, bulk-law uniqueness, cutoff convergence, short-distance fourth-cumulant non-Gaussianity, concrete OS–GNS Hilbert-space completion `H_OS`, semigroup `S_semi`, sharp mass gap `0 < m < ∞`, `L²` extension to `SchwartzMap (ℝ × ℝ × ℝ) ℝ`, Lévy continuity hypotheses, and strong-topology continuity and Borel measurability of the lattice field maps into `S'(ℝ³)`.
+  - *Section 3 (Exterior boundary comparison, Theorem 3.1):* finite-Ising pin inequality `(3.1)`, DLR spatial Markov screening, two-shell contraction, interior-field restoration `(3.2)`, coupled `(U, V, J)` recursion, smooth-bump tail `(3.4)`, Euclidean shell partition `(3.5)`, finite patch trees, Bayes log-odds conversion, and Halmos's monotone class extension to infinite measurable exteriors.
+  - *Section 4 (Torus transfer-matrix spectrum, Theorem 4.1 & Lemmas 4.2–4.4):* concrete 3D periodic Ising torus transfer matrix (`torusTransferMatrix`), Walsh–Fourier symmetry and strict positive definiteness, Perron–Frobenius spectral decomposition, Eq. `(4.1)`, 3D permutation symmetry, increasing first-excited eigenfunction via Holley monotonicity, concentric-cube DLR isomorphisms, additive-then-log patch revelation, period-doubling log-trace identity, binomial energy filter and Hoeffding tails, and dyadic state-count iteration `N_{R_k, w}(y) ≤ C_y w²` for every `0 < y < 2m` and sufficiently large `k` and dyadic widths `w`.
+  - *Section 5 (Wightman reconstruction, isolated mass shells, Källén–Lehmann covariance, and Haag–Ruelle scattering, Theorem 1.1 & Lemma 5.2, Propositions 5.3–5.4):* complex structure `J` and spatial translations `V` on `H_OS`, moment growth `(5.1)` and OS factorial growth, Jaffe/OS hypotheses and Fröhlich Axioms `B, C1, C2`, joining lemmas `D1–D5` (vector temperedness `W2`, Minkowski spectral measure `W8` from SNAG, gap transfer via surjective isometric equivalence `j : H → H_OS` identifying `H = H_OS`, dense complex linear span of the products of separate time-ordered tests `W9`, upper-half-plane holomorphic vanishing, and 4-point Wick analytic continuation `W11`), boost-only hyperboloid mass gap, atomless spatial momentum, flat-packet and Hahn–Hellinger multiplicity-family constructions, uniform flat-vector multiplicity cap in `H_OS`, Euclidean mass representation `(5.3)`, polarized two-test reflection pairing, `Z = σ({m}) > 0` and sharp Yukawa asymptotics, `s`-uniform wave-packet localization and rapid decay of the commutator of two neighbouring packets with separate velocities in any Wightman string, list-operator spectral projection and pair relation `(5.4)`, local cyclicity and separated-letter tensor density, Haag–Ruelle Cook limits and bosonic permanent pairing (`W_in, W_out`), full Lorentz boost covariance via small-boost continuation, universal Fock-space linear isometry packaging, and the two-particle continuum on `[2m, ∞)`.
+- **Older conditional paper counterparts (14 declarations):** `main_wightman_theory`, `main_isolated_mass_shells`, `main_spin_covariance_asymptotic`, `main_scattering_isometries`, `main_two_particle_continuum`, `bulk_scaling_limit`, `exterior_boundary_comparison`, `torus_state_count`, `cylinder_bulk_comparison`, `cylinder_trace_bound`, `cylinder_sharp_gap`, `flat_packets_orthonormal_translates`, `all_shells_below_threshold`, and `haag_ruelle_scattering`. These older declarations use abstract structure records (`BulkScalingSystem`, `SpectralFiberSystem`, `HaagRuelleSystem`, `ReconstructedWightmanData`, etc.) and remain in the library alongside the full cited-inputs theorem; the explicit Wightman, spectral, Poincaré, and scattering clauses for all ten numbered results are proved from cited inputs alone in `main_results_all_10_from_cited_inputs_Froehlich_and_SNAG`.
+
+## 4. Verification Commands
+
+From `lean/`:
+
+```bash
+./scripts/check.sh --test
+./scripts/check.sh
+```
+
+A successful run builds all modules, verifies `FROZEN_STATEMENTS_SHA256SUMS`, scans all Lean sources for forbidden constructs, checks all 209 `#print axioms` reports (the 208 declarations of the library and the compared theorem) against `AUDIT.md`, and prints:
+
+```text
+Audited 209 distinct declarations across 209 mapped rows (0 unmapped).
+PASS AUDIT.md matches the permitted axiom reports.
+PASS Build, source scan and mapped declaration audit.
+```
+
+To compare the proof in `RegistrySolution.lean` with the statement in `RegistryChallenge.lean`, with `nanoda` enabled, run:
+
+```bash
+export PATH="$(lean --print-prefix)/bin:$PATH"
+lake --no-cache comparator --config=comparator.json
+```
+
+Copyright (C) Dave Goel 2026–now. Licensed under the Apache License 2.0; see [LICENSE](../LICENSE).
