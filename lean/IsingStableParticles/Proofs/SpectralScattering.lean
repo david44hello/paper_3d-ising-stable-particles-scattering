@@ -2,11 +2,15 @@
 module
 
 public import IsingStableParticles.Defs.CoreMath
+public import IsingStableParticles.Defs.FiniteIsing
 public import IsingStableParticles.Defs.PaperInterfaces
-public import IsingStableParticles.Proofs.BulkExterior
 public import IsingStableParticles.Proofs.SpectralScatteringCore
+public import IsingStableParticles.Proofs.SpectralApplication
+public import IsingStableParticles.Proofs.Wave3SpectralAndIsing
 
+import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.Normed.Operator.Extend
+import Mathlib.Analysis.Real.Pi.Bounds
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Basic.ENNReal.Real
 import Mathlib.MeasureTheory.Integral.Bochner.Set
@@ -23,9 +27,59 @@ namespace IsingStableParticles.Proofs
 
 open scoped BigOperators
 
-/-! ### Section 5: Lemma 5.1 (public Lemma 5.2) -/
+/-! ### Private spectral decay-rate helpers (independent of BulkExterior.lean) -/
 
-/-- Lemma 5.1 (public Lemma 5.2): For `m ≤ b < y₀ < 2m` and `a > 0` with `b² + 2a² < y₀²`,
+private lemma bulk_decayRateSet_bddAbove_local {reg : Regime} {seq : RegimeSequence reg}
+    {PhysSpace : Type} (B : BulkScalingSystem reg seq PhysSpace) :
+    ∃ Λ : ℝ, 0 < Λ ∧ ∀ r ∈ B.decayRateSet B.centered, r ≤ Λ := by
+  obtain ⟨w, c, Λ, hw_c, _, hc, hΛ, hlow⟩ := B.linear_lower_witness
+  refine ⟨Λ, hΛ, fun r hr => ?_⟩
+  obtain ⟨C, _, hup⟩ := hr w hw_c
+  by_contra hlt
+  push Not at hlt
+  have hdiff_pos : 0 < r - Λ := by linarith
+  have hle : ∀ t : ℝ, 0 ≤ t → c ≤ C * Real.exp (-(r - Λ) * t) := by
+    intro t ht
+    have h1 := hlow t ht
+    have h2 := hup t ht
+    have h3 : c * Real.exp (-Λ * t) ≤ C * Real.exp (-r * t) := le_trans h1 h2
+    have hexp_pos : 0 < Real.exp (Λ * t) := Real.exp_pos _
+    have hmul := mul_le_mul_of_nonneg_right h3 (le_of_lt hexp_pos)
+    have hlhs : c * Real.exp (-Λ * t) * Real.exp (Λ * t) = c := by
+      rw [mul_assoc, ← Real.exp_add]; simp
+    have hrhs : C * Real.exp (-r * t) * Real.exp (Λ * t) = C * Real.exp (-(r - Λ) * t) := by
+      rw [mul_assoc, ← Real.exp_add]; congr 2; ring
+    linarith
+  have htend : Filter.Tendsto (fun t : ℝ => C * Real.exp (-(r - Λ) * t)) Filter.atTop (nhds 0) := by
+    have hlin : Filter.Tendsto (fun t : ℝ => -(r - Λ) * t) Filter.atTop Filter.atBot :=
+      Filter.Tendsto.const_mul_atTop_of_neg (by linarith) Filter.tendsto_id
+    have hexp : Filter.Tendsto (fun t : ℝ => Real.exp (-(r - Λ) * t)) Filter.atTop (nhds 0) :=
+      Real.tendsto_exp_atBot.comp hlin
+    simpa using hexp.const_mul C
+  have hc_le : c ≤ 0 :=
+    ge_of_tendsto htend ((Filter.eventually_ge_atTop (0 : ℝ)).mono fun t ht => hle t ht)
+  linarith
+
+private lemma bulk_decayRateSet_eq_linear_local {reg : Regime} {seq : RegimeSequence reg}
+    {PhysSpace : Type} (B : BulkScalingSystem reg seq PhysSpace) :
+    B.decayRateSet B.centered = B.decayRateSet (fun v => B.centered v ∧ B.isLinear v) := by
+  ext r
+  constructor
+  · intro hr v hv
+    exact hr v hv.1
+  · intro hr
+    refine B.decay_on_cyl_to_centered r (fun v hvc hvcyl => ?_)
+    obtain ⟨w, C1, hwc, hwl, hC1, hdom⟩ := B.cyl_dominated_by_linear v hvc hvcyl
+    obtain ⟨C2, hC2, hwdec⟩ := hr w ⟨hwc, hwl⟩
+    refine ⟨C1 * C2, mul_nonneg hC1 hC2, fun t ht => ?_⟩
+    calc
+      B.pair t v v ≤ C1 * B.pair t w w := hdom t ht
+      _ ≤ C1 * (C2 * Real.exp (-r * t)) := mul_le_mul_of_nonneg_left (hwdec t ht) hC1
+      _ = (C1 * C2) * Real.exp (-r * t) := by ring
+
+/-! ### Section 5: Lemma 5.2 (rev. Lemma 5.1) -/
+
+/-- Lemma 5.2 (rev. Lemma 5.1): For `m ≤ b < y₀ < 2m` and `a > 0` with `b² + 2a² < y₀²`,
 unless the `[m, b]` representation consists of finitely many mass shells of finite multiplicity,
 for every `n` there exist `n` flat-packet unit vectors supported on `[-a, a]²` with energy at most
 `y₀` whose spatial translates by `(π / a) ℤ²` are pairwise orthonormal. -/
@@ -69,18 +123,79 @@ theorem flat_packets_orthonormal_translates_proof (S : SpectralFiberSystem)
     · simp [hij, hkl]
     · simp [hij, hkl]
 
-/-! ### Section 5: Proposition 5.2 (public Proposition 5.3) -/
+/-! ### Section 5: Proposition 5.3 (rev. Proposition 5.2) via `Q`-projection -/
 
-private lemma finite_shells_up_to_of_torus (S : AllShellsSystem)
-    (h_torus : ∀ y : ℝ, 0 < y → y < 2 * S.torus.traceSys.m →
-      ∃ C_y : ℝ, ∃ R_y w_y : ℕ, 0 < C_y ∧
-        ∀ R j : ℕ, R_y ≤ R → w_y ≤ 2 ^ j →
-          ((S.torus.traceSys.spec R (2 ^ j) (2 ^ j)).eigCount y : ℝ) ≤
+private lemma lin_mul_exp_eventually_le (A B c ε : ℝ) (hB : 0 ≤ B)
+    (hc : 0 < c) (hε : 0 < ε) :
+    ∃ w0 : ℕ, ∀ w : ℕ, w0 ≤ w → (A + B * (w : ℝ)) * Real.exp (-c * (w : ℝ)) ≤ ε := by
+  have hlin : Filter.Tendsto (fun w : ℕ => c * (w : ℝ)) Filter.atTop Filter.atTop :=
+    Filter.Tendsto.const_mul_atTop hc tendsto_natCast_atTop_atTop
+  have h1 : Filter.Tendsto (fun w : ℕ => A * Real.exp (-c * (w : ℝ))) Filter.atTop (nhds 0) := by
+    have hexp : Filter.Tendsto (fun w : ℕ => Real.exp (-c * (w : ℝ))) Filter.atTop (nhds 0) := by
+      have hneg : Filter.Tendsto (fun w : ℕ => -c * (w : ℝ)) Filter.atTop Filter.atBot :=
+        Filter.Tendsto.const_mul_atTop_of_neg (by linarith) tendsto_natCast_atTop_atTop
+      exact Real.tendsto_exp_atBot.comp hneg
+    simpa using hexp.const_mul A
+  have h2 : Filter.Tendsto (fun w : ℕ => B * (w : ℝ) * Real.exp (-c * (w : ℝ)))
+      Filter.atTop (nhds 0) := by
+    have hbound : ∀ w : ℕ, 1 ≤ w →
+        0 ≤ B * (w : ℝ) * Real.exp (-c * (w : ℝ)) ∧
+        B * (w : ℝ) * Real.exp (-c * (w : ℝ)) ≤ (2 * B / c ^ 2) / (w : ℝ) := by
+      intro w hw
+      have hw_pos : (0 : ℝ) < (w : ℝ) := Nat.cast_pos.mpr hw
+      have hcw_nn : 0 ≤ c * (w : ℝ) := by positivity
+      have hexp_ge : (c * (w : ℝ)) ^ 2 / 2 ≤ Real.exp (c * (w : ℝ)) := by
+        have h := Real.quadratic_le_exp_of_nonneg hcw_nn
+        linarith
+      have hcw2_pos : 0 < (c * (w : ℝ)) ^ 2 / 2 := by positivity
+      have hinv : Real.exp (-c * (w : ℝ)) ≤ 2 / (c * (w : ℝ)) ^ 2 := by
+        rw [show -c * (w : ℝ) = -(c * (w : ℝ)) by ring, Real.exp_neg]
+        have hle := inv_anti₀ hcw2_pos hexp_ge
+        simpa [inv_div] using hle
+      constructor
+      · positivity
+      · calc
+          B * (w : ℝ) * Real.exp (-c * (w : ℝ))
+              ≤ B * (w : ℝ) * (2 / (c * (w : ℝ)) ^ 2) :=
+                mul_le_mul_of_nonneg_left hinv (by positivity)
+          _ = (2 * B / c ^ 2) / (w : ℝ) := by
+                have hcne : c ≠ 0 := ne_of_gt hc
+                have hwne : (w : ℝ) ≠ 0 := ne_of_gt hw_pos
+                field_simp [hcne, hwne]
+    have hinv_t : Filter.Tendsto (fun w : ℕ => (2 * B / c ^ 2) / (w : ℝ))
+        Filter.atTop (nhds 0) := by
+      have h := (tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop).const_mul (2 * B / c ^ 2)
+      rw [mul_zero] at h
+      exact h.congr fun w => by simp [div_eq_mul_inv]
+    refine squeeze_zero' ?_ ?_ hinv_t
+    · filter_upwards [Filter.eventually_ge_atTop 1] with w hw using (hbound w hw).1
+    · filter_upwards [Filter.eventually_ge_atTop 1] with w hw using (hbound w hw).2
+  have hsum : Filter.Tendsto (fun w : ℕ => (A + B * (w : ℝ)) * Real.exp (-c * (w : ℝ)))
+      Filter.atTop (nhds 0) := by
+    have h := h1.add h2
+    simp only [add_zero] at h
+    convert h using 1
+    ext w
+    ring
+  have hev : ∀ᶠ w : ℕ in Filter.atTop, (A + B * (w : ℝ)) * Real.exp (-c * (w : ℝ)) < ε :=
+    hsum.eventually (Iio_mem_nhds hε)
+  rw [Filter.eventually_atTop] at hev
+  obtain ⟨w0, hw0⟩ := hev
+  exact ⟨w0, fun w hw => le_of_lt (hw0 w hw)⟩
+
+private lemma finite_shells_up_to_of_torus {reg : Regime} {seq : RegimeSequence reg}
+    {PhysSpace : Type}
+    [NormedAddCommGroup PhysSpace] [InnerProductSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
+    (S : AllShellsSystem reg seq PhysSpace)
+    (h_torus : ∀ y : ℝ, 0 < y → y < 2 * S.torus.m →
+      ∃ C_y : ℝ, ∃ k_y w_y : ℕ, 0 < C_y ∧
+        ∀ k j : ℕ, k_y ≤ k → w_y ≤ 2 ^ j →
+          ((S.torus.spec k (2 ^ j) (2 ^ j) Nat.one_le_two_pow Nat.one_le_two_pow).eigCount y : ℝ) ≤
             C_y * ((2 ^ j : ℕ) : ℝ) ^ 2)
-    (b : ℝ) (hb : b < 2 * S.torus.traceSys.m) :
-    FiniteShellsUpTo S.massSpec S.multiplicity S.torus.traceSys.m b := by
-  set m := S.torus.traceSys.m
-  have hm : 0 < m := S.torus.traceSys.hm
+    (b : ℝ) (hb : b < 2 * S.torus.m) :
+    FiniteShellsUpTo S.massSpec S.multiplicity S.torus.m b := by
+  set m := S.torus.m
+  have hm : 0 < m := S.torus.hm
   by_cases hbm : b < m
   · have hempty : S.massSpec ∩ Set.Icc m b = ∅ := by
       ext lam
@@ -107,9 +222,8 @@ private lemma finite_shells_up_to_of_torus (S : AllShellsSystem)
     set β : ℝ := Real.exp (-t * y) with hβ_def
     have hβα : β < α := Real.exp_lt_exp.mpr (by linarith)
     have hαβ_pos : 0 < α - β := by linarith
-    have h2β_pos : 0 < 2 + β := by
-      have : 0 < β := Real.exp_pos _
-      linarith
+    have hβ_pos : 0 < β := Real.exp_pos _
+    have h2β_pos : 0 < 2 + β := by linarith
     set ε : ℝ := min 1 ((α - β) / (12 * (2 + β))) with hε_def
     have hε_pos : 0 < ε := lt_min zero_lt_one (div_pos hαβ_pos (by linarith))
     have hε_le1 : ε ≤ 1 := min_le_left _ _
@@ -119,15 +233,16 @@ private lemma finite_shells_up_to_of_torus (S : AllShellsSystem)
       have h1 : 2 + ε ≤ 3 := by linarith
       have h2 : η ≤ 3 * ε := by nlinarith
       have h3 : (2 + β) * (3 * ε) ≤ (α - β) / 4 := by
-        have hmul := mul_le_mul_of_nonneg_left hε_le2 (le_of_lt (mul_pos (by norm_num : (0 : ℝ) < 3) h2β_pos))
+        have hmul := mul_le_mul_of_nonneg_left hε_le2
+          (le_of_lt (mul_pos (by norm_num : (0 : ℝ) < 3) h2β_pos))
         have hrhs : 3 * (2 + β) * ((α - β) / (12 * (2 + β))) = (α - β) / 4 := by
           field_simp [ne_of_gt h2β_pos]
           ring
         linarith
       nlinarith
-    set δ : ℝ := α - β - (2 + β) * η - (α - β) / 4 with hδ_def
+    set δ : ℝ := (α - β) / 4 with hδ_def
     have hδ_pos : 0 < δ := by linarith
-    obtain ⟨C_y, R_y, w_y, hCy_pos, hcount⟩ := h_torus y hy_pos hy2m
+    obtain ⟨C_y, k_y, w_y, hCy_pos, hcount⟩ := h_torus y hy_pos hy2m
     have hcontrad : ∀ n : ℕ, 1 ≤ n → ∃ w_s : ℕ, ∀ j : ℕ, w_s ≤ 2 ^ j →
         (n : ℝ) * ((Nat.floor (a * ((2 ^ j : ℕ) : ℝ) / (4 * Real.pi)) : ℕ) : ℝ) ^ 2 * δ ≤
           C_y * ((2 ^ j : ℕ) : ℝ) ^ 2 := by
@@ -146,22 +261,85 @@ private lemma finite_shells_up_to_of_torus (S : AllShellsSystem)
           Real.sqrt (lam ^ 2 + p1 ^ 2 + p2 ^ 2) ≤ y0 := by
         intro lam p1 p2 h1 h2 hp1 hp2
         exact he_energy lam p1 p2 (by rw [hFm]; exact h1) (by rw [hFb]; exact h2) hp1 hp2
-      obtain ⟨w_s0, hw_s0⟩ := S.sampling_rank_lower b hbm hb y0 y a t ε
-        hby0 hy0y hy2m ha_pos hsq zero_lt_one hε_pos n hn1 e he_energy' he_gram
-      refine ⟨max w_y w_s0, fun j hj => ?_⟩
-      have hj_y : w_y ≤ 2 ^ j := le_trans (le_max_left _ _) hj
-      have hj_s : w_s0 ≤ 2 ^ j := le_trans (le_max_right _ _) hj
-      obtain ⟨R_s, hR_s⟩ := hw_s0 j hj_s
-      set R := max R_y R_s
-      have hlow := hR_s R (le_max_right _ _)
-      have hhigh := hcount R j (le_max_left _ _) hj_y
-      have hNw_cast : ((n * (Nat.floor (a * ((2 ^ j : ℕ) : ℝ) / (4 * Real.pi))) ^ 2 : ℕ) : ℝ) =
-          (n : ℝ) * ((Nat.floor (a * ((2 ^ j : ℕ) : ℝ) / (4 * Real.pi)) : ℕ) : ℝ) ^ 2 := by
-        push_cast; rfl
-      have hlow' : (n : ℝ) * ((Nat.floor (a * ((2 ^ j : ℕ) : ℝ) / (4 * Real.pi)) : ℕ) : ℝ) ^ 2 * δ ≤
-          ((S.torus.traceSys.spec R (2 ^ j) (2 ^ j)).eigCount y : ℝ) := by
-        simpa [hNw_cast, hδ_def, hα_def, hβ_def, hη_def] using hlow
-      exact le_trans hlow' hhigh
+      obtain ⟨C_n, c_cmp, w_s0, hCn_pos, hccmp_pos, happrox⟩ :=
+        S.cylinder_sampling_approx b hbm hb y0 y a t ε
+          hby0 hy0y hy2m ha_pos hsq zero_lt_one hε_pos n hn1 e he_energy' he_gram
+      obtain ⟨w_err, hw_err⟩ := lin_mul_exp_eventually_le
+        ((1 + β) * C_n) (Real.sqrt (n : ℝ) * a * C_n) c_cmp ((α - β) / 4)
+        (by positivity) hccmp_pos (by linarith)
+      refine ⟨max (max w_y w_s0) w_err, fun j hj => ?_⟩
+      set w : ℕ := 2 ^ j
+      have hj_y : w_y ≤ w := le_trans (le_trans (le_max_left _ _) (le_max_left _ _)) hj
+      have hj_s : w_s0 ≤ w := le_trans (le_trans (le_max_right _ _) (le_max_left _ _)) hj
+      have hj_err : w_err ≤ w := le_trans (le_max_right _ _) hj
+      set Nw : ℕ := n * (Nat.floor (a * (w : ℝ) / (4 * Real.pi))) ^ 2
+      have hNw_cast : (Nw : ℝ) =
+          (n : ℝ) * ((Nat.floor (a * (w : ℝ) / (4 * Real.pi)) : ℕ) : ℝ) ^ 2 := by
+        simp only [Nw]; push_cast; rfl
+      by_cases hNw0 : Nw = 0
+      · rw [← hNw_cast, hNw0, Nat.cast_zero, zero_mul]
+        positivity
+      obtain ⟨v, aVec, T_H, hv_orth, hT_contr, hT_low, ha_approx, k_s, hk_s⟩ := happrox j hj_s
+      set k : ℕ := max k_y k_s
+      obtain ⟨a_R, ha_R⟩ := hk_s k (le_max_right _ _)
+      have hw1 : 1 ≤ w := Nat.one_le_two_pow
+      let _ := prod_neZero_of_pos seq k w hw1
+      set t_R : ℝ := ((Nat.floor ((seq.R k : ℝ) * t) : ℕ) : ℝ) / (seq.R k : ℝ)
+      have htR_eq : t_R = 1 := by
+        simp only [t_R, t, mul_one, Nat.floor_natCast]
+        have hRpos : (0 : ℝ) < (seq.R k : ℝ) := Nat.cast_pos.mpr (seq.R_pos k)
+        exact div_self (ne_of_gt hRpos)
+      set δ_err : ℝ := C_n * Real.exp (-c_cmp * (w : ℝ))
+      have hδ_err_nn : 0 ≤ δ_err := by positivity
+      have hproj := sec5_trace_norm_rank_contradiction_from_5_2_proof.2.2.1 (S.torus.spec k w w hw1 hw1)
+        y t_R α ε δ_err δ_err (le_of_lt hε_pos) hδ_err_nn hδ_err_nn (by rw [htR_eq]; exact zero_le_one)
+        v aVec T_H hv_orth hT_contr hT_low ha_approx a_R
+        (fun p q => (ha_R p q).1) (fun p q => (ha_R p q).2)
+      have hβR_eq : Real.exp (-t_R * y) = β := by rw [htR_eq, hβ_def, ht_def]
+      rw [hβR_eq] at hproj
+      have hNw_pos : (0 : ℝ) < (Nw : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hNw0)
+      have hsqrtNw_le : Real.sqrt (Nw : ℝ) ≤ Real.sqrt (n : ℝ) * a * (w : ℝ) := by
+        have h4pi : (1 : ℝ) ≤ 4 * Real.pi := by linarith [Real.pi_gt_three]
+        have hfl_le : ((Nat.floor (a * (w : ℝ) / (4 * Real.pi)) : ℕ) : ℝ) ≤ a * (w : ℝ) := by
+          have h1 : ((Nat.floor (a * (w : ℝ) / (4 * Real.pi)) : ℕ) : ℝ) ≤
+              a * (w : ℝ) / (4 * Real.pi) := Nat.floor_le (by positivity)
+          have h2 : a * (w : ℝ) / (4 * Real.pi) ≤ a * (w : ℝ) :=
+            div_le_self (by positivity) h4pi
+          exact le_trans h1 h2
+        rw [hNw_cast, Real.sqrt_mul (Nat.cast_nonneg n), Real.sqrt_sq (Nat.cast_nonneg _)]
+        have hmul := mul_le_mul_of_nonneg_left hfl_le (Real.sqrt_nonneg (n : ℝ))
+        linarith
+      have herr_small : (1 + β + Real.sqrt (Nw : ℝ)) * δ_err ≤ (α - β) / 4 := by
+        have h1 : (1 + β + Real.sqrt (Nw : ℝ)) * δ_err ≤
+            ((1 + β) * C_n + Real.sqrt (n : ℝ) * a * C_n * (w : ℝ)) *
+              Real.exp (-c_cmp * (w : ℝ)) := by
+          have hmul := mul_le_mul_of_nonneg_right (show 1 + β + Real.sqrt (Nw : ℝ) ≤
+              1 + β + Real.sqrt (n : ℝ) * a * (w : ℝ) by linarith) hδ_err_nn
+          calc
+            (1 + β + Real.sqrt (Nw : ℝ)) * δ_err
+                ≤ (1 + β + Real.sqrt (n : ℝ) * a * (w : ℝ)) * δ_err := hmul
+            _ = ((1 + β) * C_n + Real.sqrt (n : ℝ) * a * C_n * (w : ℝ)) *
+                  Real.exp (-c_cmp * (w : ℝ)) := by simp only [δ_err]; ring
+        exact le_trans h1 (hw_err w hj_err)
+      have hlow_bound : (Nw : ℝ) * δ ≤
+          ((S.torus.spec k w w hw1 hw1).eigCount y : ℝ) := by
+        dsimp only at hproj
+        have hproj' :
+            (Nw : ℝ) * (α - β - (2 + β) * η) - (Nw : ℝ) * δ_err -
+              (β * (Nw : ℝ) + (Nw : ℝ) * Real.sqrt (Nw : ℝ)) * δ_err ≤
+            ((S.torus.spec k w w hw1 hw1).eigCount y : ℝ) := hproj
+        have hlhs_rewrite :
+            (Nw : ℝ) * (α - β - (2 + β) * η) - (Nw : ℝ) * δ_err -
+              (β * (Nw : ℝ) + (Nw : ℝ) * Real.sqrt (Nw : ℝ)) * δ_err =
+            (Nw : ℝ) * (α - β - (2 + β) * η - (1 + β + Real.sqrt (Nw : ℝ)) * δ_err) := by
+          ring
+        rw [hlhs_rewrite] at hproj'
+        have hbr : δ ≤ α - β - (2 + β) * η - (1 + β + Real.sqrt (Nw : ℝ)) * δ_err := by
+          linarith [hη_bound, herr_small]
+        exact le_trans (mul_le_mul_of_nonneg_left hbr (le_of_lt hNw_pos)) hproj'
+      have hhigh := hcount k j (le_max_left _ _) hj_y
+      rw [← hNw_cast]
+      exact le_trans hlow_bound hhigh
     exact sampling_rank_contradiction C_y a δ hCy_pos ha_pos hδ_pos hcontrad
 
 private lemma isolated_of_finite_larger_interval (massSpec : Set ℝ) (m b b' : ℝ)
@@ -211,22 +389,25 @@ private lemma isolated_of_finite_larger_interval (massSpec : Set ℝ) (m b b' : 
         linarith
       exact le_trans (min_le_left _ _) hle
 
-/-- Hypothesis-parametrized proof of Proposition 5.2 (public Proposition 5.3), taking the torus
-state count (Theorem 4.1) for `S.torus` as an explicit hypothesis. -/
-theorem all_shells_below_threshold_of (S : AllShellsSystem)
-    (h_torus : ∀ y : ℝ, 0 < y → y < 2 * S.torus.traceSys.m →
-      ∃ C_y : ℝ, ∃ R_y w_y : ℕ, 0 < C_y ∧
-        ∀ R j : ℕ, R_y ≤ R → w_y ≤ 2 ^ j →
-          ((S.torus.traceSys.spec R (2 ^ j) (2 ^ j)).eigCount y : ℝ) ≤
+/-- Hypothesis-parametrized proof of Proposition 5.3 (rev. Proposition 5.2), taking Theorem 4.1
+for `S.torus` as an explicit hypothesis. -/
+theorem all_shells_below_threshold_of {reg : Regime} {seq : RegimeSequence reg}
+    {PhysSpace : Type}
+    [NormedAddCommGroup PhysSpace] [InnerProductSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
+    (S : AllShellsSystem reg seq PhysSpace)
+    (h_torus : ∀ y : ℝ, 0 < y → y < 2 * S.torus.m →
+      ∃ C_y : ℝ, ∃ k_y w_y : ℕ, 0 < C_y ∧
+        ∀ k j : ℕ, k_y ≤ k → w_y ≤ 2 ^ j →
+          ((S.torus.spec k (2 ^ j) (2 ^ j) Nat.one_le_two_pow Nat.one_le_two_pow).eigCount y : ℝ) ≤
             C_y * ((2 ^ j : ℕ) : ℝ) ^ 2)
-    (b : ℝ) (hb : b < 2 * S.torus.traceSys.m) :
-    FiniteShellsUpTo S.massSpec S.multiplicity S.torus.traceSys.m b ∧
-    (∀ lam ∈ S.massSpec ∩ Set.Icc S.torus.traceSys.m b,
-      IsolatedInMassSpec S.massSpec lam ∧ S.multiplicity lam < ⊤) ∧
-    IsolatedInMassSpec S.massSpec S.torus.traceSys.m ∧
-    S.multiplicity S.torus.traceSys.m < ⊤ := by
-  set m := S.torus.traceSys.m
-  have hm : 0 < m := S.torus.traceSys.hm
+    (b : ℝ) (hb : b < 2 * S.torus.m) :
+    FiniteShellsUpTo S.massSpec S.multiplicity S.torus.m b ∧
+    (∀ lam ∈ S.massSpec ∩ Set.Icc S.torus.m b,
+      IsolatedInMassSpec S.massSpec lam ∧ 0 < S.multiplicity lam ∧ S.multiplicity lam < ⊤) ∧
+    IsolatedInMassSpec S.massSpec S.torus.m ∧
+    0 < S.multiplicity S.torus.m ∧ S.multiplicity S.torus.m < ⊤ := by
+  set m := S.torus.m
+  have hm : 0 < m := S.torus.hm
   have hfin_b : FiniteShellsUpTo S.massSpec S.multiplicity m b :=
     finite_shells_up_to_of_torus S h_torus b hb
   set b' : ℝ := (b + 2 * m) / 2 with hb'_def
@@ -235,9 +416,10 @@ theorem all_shells_below_threshold_of (S : AllShellsSystem)
   have hfin_b' : FiniteShellsUpTo S.massSpec S.multiplicity m b' :=
     finite_shells_up_to_of_torus S h_torus b' hb'2m
   have hiso_b : ∀ lam ∈ S.massSpec ∩ Set.Icc m b,
-      IsolatedInMassSpec S.massSpec lam ∧ S.multiplicity lam < ⊤ := fun lam hlam =>
-    ⟨isolated_of_finite_larger_interval S.massSpec m b b' S.massSpec_ge_m hfin_b'.1 hbb' lam hlam,
-     hfin_b.2 lam hlam⟩
+      IsolatedInMassSpec S.massSpec lam ∧ 0 < S.multiplicity lam ∧ S.multiplicity lam < ⊤ :=
+    fun lam hlam =>
+      ⟨isolated_of_finite_larger_interval S.massSpec m b b' S.massSpec_ge_m hfin_b'.1 hbb' lam hlam,
+       S.multiplicity_pos lam hlam.1, hfin_b.2 lam hlam⟩
   have hfin_mid : FiniteShellsUpTo S.massSpec S.multiplicity m (3 / 2 * m) :=
     finite_shells_up_to_of_torus S h_torus (3 / 2 * m) (by linarith)
   have hm_mem : m ∈ S.massSpec := by
@@ -256,18 +438,20 @@ theorem all_shells_below_threshold_of (S : AllShellsSystem)
       have hμ0_gt : m < μ0 := lt_of_le_of_ne hμ0_mem.2.1 (fun heq => hm_not (heq ▸ hμ0_mem.1))
       obtain ⟨lam, hlam_spec, hlam_lt⟩ := S.m_is_lower_edge (μ0 - m) (by linarith)
       have hlam_mem : lam ∈ F :=
-        hfin_mid.1.mem_toFinset.mpr ⟨hlam_spec, S.massSpec_ge_m lam hlam_spec, by linarith [hμ0_mem.2.2]⟩
+        hfin_mid.1.mem_toFinset.mpr
+          ⟨hlam_spec, S.massSpec_ge_m lam hlam_spec, by linarith [hμ0_mem.2.2]⟩
       have hle : μ0 ≤ lam := Finset.min'_le F lam hlam_mem
       linarith
   have hm_in_Icc : m ∈ S.massSpec ∩ Set.Icc m m := ⟨hm_mem, le_rfl, le_rfl⟩
   have hm_iso : IsolatedInMassSpec S.massSpec m :=
     isolated_of_finite_larger_interval S.massSpec m m (3 / 2 * m) S.massSpec_ge_m
       hfin_mid.1 (by linarith) m hm_in_Icc
+  have hm_pos : 0 < S.multiplicity m := S.multiplicity_pos m hm_mem
   have hm_mult : S.multiplicity m < ⊤ :=
     hfin_mid.2 m ⟨hm_mem, le_rfl, by linarith⟩
-  exact ⟨hfin_b, hiso_b, hm_iso, hm_mult⟩
+  exact ⟨hfin_b, hiso_b, hm_iso, hm_pos, hm_mult⟩
 
-/-! ### Section 5: Proposition 5.3 (public Proposition 5.4) -/
+/-! ### Section 5: Proposition 5.4 (rev. Proposition 5.3) -/
 
 private lemma cook_limit_isometry
     {DenseSub FockSpace PhysSpace : Type}
@@ -394,16 +578,31 @@ private lemma cook_limit_isometry
     exact huniv (Set.mem_univ x)
   exact ⟨W, hW_tendsto, hW_vac, hW_intertwine⟩
 
+private lemma tendsto_inv_one_add_sq_atTop (C : ℝ) :
+    Filter.Tendsto (fun t : ℝ => C / (1 + t ^ 2)) Filter.atTop (nhds 0) := by
+  have hsq : Filter.Tendsto (fun t : ℝ => t ^ 2) Filter.atTop Filter.atTop :=
+    Filter.tendsto_pow_atTop (by norm_num : 2 ≠ 0)
+  have hden : Filter.Tendsto (fun t : ℝ => 1 + t ^ 2) Filter.atTop Filter.atTop :=
+    Filter.tendsto_atTop_add_const_left Filter.atTop 1 hsq
+  have h := (tendsto_inv_atTop_zero.comp hden).const_mul C
+  rw [mul_zero] at h
+  exact h.congr fun t => by simp [div_eq_mul_inv]
+
+private lemma tendsto_inv_one_add_sq_atBot (C : ℝ) :
+    Filter.Tendsto (fun t : ℝ => C / (1 + t ^ 2)) Filter.atBot (nhds 0) := by
+  have h := (tendsto_inv_one_add_sq_atTop C).comp Filter.tendsto_neg_atBot_atTop
+  simpa [Function.comp_def] using h
+
 private lemma continuous_twoParticleInvMass (m : ℝ) : Continuous (twoParticleInvMass m) := by
   unfold twoParticleInvMass MinkowskiVec.onShell MinkowskiVec.add MinkowskiVec.normSq
     MinkowskiVec.dot
   fun_prop
 
-/-- Proposition 5.3 (public Proposition 5.4): There are incoming (`t → -∞`) and outgoing
-(`t → +∞`) connected Poincaré-intertwining linear isometries from the symmetric Fock space over
-`K₁ = 1_{[m, 2m)}(M) H` into `H`, matching the natural maps on the full vacuum and one-particle
-sector; in particular the two-particle continuum is continuous and has exact invariant mass
-support `[2m, ∞)`. -/
+/-- Proposition 5.4 (rev. Proposition 5.3): incoming and outgoing Poincaré-intertwining linear
+isometries (with Cauchy limits and intertwining proved from `L¹` time- and boost-derivatives)
+and continuous two-particle mass spectrum `[2m, ∞)` (with atomlessness proved from momentum AC
+via `sec5_two_particle_mass_pushforward_ac`). The statement is about a given `HaagRuelleSystem`. That
+its data are those of the theory is an input. -/
 theorem haag_ruelle_scattering_proof
     {DenseSub FockSpace PhysSpace : Type}
     [NormedAddCommGroup DenseSub] [NormedSpace ℂ DenseSub]
@@ -420,14 +619,42 @@ theorem haag_ruelle_scattering_proof
         S.U_phys_act g (W_out x) = W_out (S.U_fock_act g x))) ∧
     measureSupport S.twoParticleMassMeasure = Set.Ici (2 * S.m) ∧
     (∀ M : ℝ, S.twoParticleMassMeasure {M} = 0) := by
+  have hcauchy : ∀ ψ : DenseSub,
+      Cauchy (Filter.map (fun t : ℝ => S.cook t ψ) Filter.atBot) ∧
+      Cauchy (Filter.map (fun t : ℝ => S.cook t ψ) Filter.atTop) := by
+    intro ψ
+    obtain ⟨C, hC, hbd⟩ := S.cook_deriv_bound ψ
+    exact sec5_cook_cauchy_and_boost_deriv.1
+      (fun t => S.cook t ψ) (fun t => S.cookDeriv t ψ) C hC (S.cook_hasDerivAt ψ) hbd
+  have hintertwine : ∀ (g : S.Poincare) (ψ : DenseSub),
+      Filter.Tendsto (fun t : ℝ => S.U_phys_act g (S.cook t ψ) - S.cook t (S.U_dense g ψ))
+        Filter.atBot (nhds 0) ∧
+      Filter.Tendsto (fun t : ℝ => S.U_phys_act g (S.cook t ψ) - S.cook t (S.U_dense g ψ))
+        Filter.atTop (nhds 0) := by
+    intro g ψ
+    obtain ⟨C, hC, hbd⟩ := S.boostInterp_deriv_bound g ψ
+    have hnorm_le : ∀ t : ℝ,
+        ‖S.U_phys_act g (S.cook t ψ) - S.cook t (S.U_dense g ψ)‖ ≤ C / (1 + t ^ 2) := by
+      intro t
+      have hmvt := norm_image_sub_le_of_norm_deriv_le_segment_01'
+        (f := fun u : ℝ => S.boostInterp g t u ψ)
+        (f' := fun u : ℝ => S.boostInterpDeriv g t u ψ)
+        (C := C / (1 + t ^ 2))
+        (fun s hs => (S.boostInterp_hasDerivAt g t ψ s hs).hasDerivWithinAt)
+        (fun s hs => hbd t s (Set.Ico_subset_Icc_self hs))
+      rw [S.boostInterp_one, S.boostInterp_zero, norm_sub_rev] at hmvt
+      exact hmvt
+    have _ := hC
+    exact ⟨squeeze_zero_norm hnorm_le (tendsto_inv_one_add_sq_atBot C),
+           squeeze_zero_norm hnorm_le (tendsto_inv_one_add_sq_atTop C)⟩
   obtain ⟨W_in, hWin_t, hWin_v, hWin_i⟩ := cook_limit_isometry S.embed S.embed_dense S.embed_norm
     S.VacOneSpace S.natFull S.Poincare S.U_dense S.U_fock_act S.U_phys_act S.embed_U S.cook
     S.IsVacOrOneDense S.cook_nat_vac_one S.vacOne_in_closure Filter.atBot
-    S.cook_cauchy_neg S.cook_norm_neg S.cook_intertwine_neg
+    (fun ψ => (hcauchy ψ).1) S.cook_norm_neg (fun g ψ => (hintertwine g ψ).1)
   obtain ⟨W_out, hWout_t, hWout_v, hWout_i⟩ := cook_limit_isometry S.embed S.embed_dense S.embed_norm
     S.VacOneSpace S.natFull S.Poincare S.U_dense S.U_fock_act S.U_phys_act S.embed_U S.cook
     S.IsVacOrOneDense S.cook_nat_vac_one S.vacOne_in_closure Filter.atTop
-    S.cook_cauchy_pos S.cook_norm_pos S.cook_intertwine_pos
+    (fun ψ => (hcauchy ψ).2) S.cook_norm_pos (fun g ψ => (hintertwine g ψ).2)
   have hcont : Continuous (twoParticleInvMass S.m) := continuous_twoParticleInvMass S.m
   have hmeas : Measurable (twoParticleInvMass S.m) := hcont.measurable
   have hkin := two_particle_mass_support S.m S.hm
@@ -476,35 +703,60 @@ theorem haag_ruelle_scattering_proof
       unfold HaagRuelleSystem.twoParticleMassMeasure
       rw [MeasureTheory.Measure.map_apply hmeas hU.measurableSet]
       exact S.twoParticleMom_pos_open _ hV_open hV_ex
+  have hmass_ac : MeasureTheory.Measure.AbsolutelyContinuous
+      S.twoParticleMassMeasure MeasureTheory.volume :=
+    sec5_two_particle_mass_pushforward_ac S.m S.hm S.twoParticleMomMeasure S.twoParticleMom_ac
   have hno_atoms : ∀ M : ℝ, S.twoParticleMassMeasure {M} = 0 := fun M =>
-    S.twoParticleMass_ac (Real.volume_singleton (a := M))
+    hmass_ac (Real.volume_singleton (a := M))
   exact ⟨⟨W_in, W_out, fun ψ => ⟨hWin_t ψ, hWout_t ψ⟩, fun x hx => ⟨hWin_v x hx, hWout_v x hx⟩,
       fun g x => ⟨hWin_i g x, hWout_i g x⟩⟩, hsupp, hno_atoms⟩
 
 /-! ### Section 1: Main Theorem (Theorem 1.1, parts (a)–(e)) -/
 
-/-- Theorem 1.1(a): In both massive scaling regimes of Section 2, the limiting field `X`
-reconstructs a non-Gaussian local scalar Wightman theory `W` on `bulk.ReflSpace` with unique vacuum
-and positive finite mass gap `m`. -/
-theorem main_wightman_theory_proof
+/-- Hypothesis-parametrized proof of Theorem 1.1(a), taking Theorem 2.1 for `S.bulk` as an
+explicit hypothesis. -/
+theorem main_wightman_theory_of
+    {reg : Regime} {seq : RegimeSequence reg}
     {DenseSub FockSpace PhysSpace : Type}
     [NormedAddCommGroup DenseSub] [NormedSpace ℂ DenseSub]
     [NormedAddCommGroup FockSpace] [NormedSpace ℂ FockSpace] [CompleteSpace FockSpace]
-    [NormedAddCommGroup PhysSpace] [NormedSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
-    (S : MainTheoremSystem DenseSub FockSpace PhysSpace) :
-    (∃ (X : S.bulk.LimitLaw) (W : ReconstructedWightmanData S.bulk.Test S.bulk.ReflSpace),
+    [NormedAddCommGroup PhysSpace] [InnerProductSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
+    (S : MainTheoremSystem reg seq DenseSub FockSpace PhysSpace)
+    (h_bulk :
+      (∃ X : S.bulk.LimitLaw,
+        (∀ f : S.bulk.Test,
+          Filter.Tendsto (fun k => S.bulk.charFn_R k f) Filter.atTop (nhds (S.bulk.lawCharFn X f)) ∧
+          ∀ g : S.bulk.Eucl, S.bulk.lawCharFn X (S.bulk.act g f) = S.bulk.lawCharFn X f) ∧
+        (∀ (j : ℕ) (fs : Fin j → S.bulk.Test),
+          Filter.Tendsto (fun k => S.bulk.jointMom_R k j fs) Filter.atTop (nhds (S.bulk.lawMom X j fs)) ∧
+          ∀ g : S.bulk.Eucl, S.bulk.lawMom X j (fun i => S.bulk.act g (fs i)) = S.bulk.lawMom X j fs) ∧
+        (∀ a : ℝ × ℝ × ℝ, ∀ f : S.bulk.Test, S.bulk.meanLaw X (S.bulk.act (S.bulk.translate a) f) = S.bulk.meanLaw X f) ∧
+        (∃ f : S.bulk.Test, S.bulk.fourthCumulantLaw X f ≠ 0)) ∧
+      (∀ v : PhysSpace, S.bulk.isPosTime v → 0 ≤ S.bulk.pair 0 v v) ∧
+      (1 / 2 < S.bulk.delta ∧ S.bulk.delta < 3 / 4) ∧
+      (∀ f : S.bulk.Test, S.bulk.logLaplace_lim f ≤ S.bulk.C_proxy * S.bulk.proxyKernelInt f) ∧
+      (∀ f : S.bulk.Test, S.bulk.var_lim f ≤ S.bulk.C_var * (S.bulk.l2Norm f) ^ 2) ∧
+      (∀ t : ℝ, 0 ≤ t → ∀ v : PhysSpace, S.bulk.pair t v v ≤ S.bulk.pair 0 v v) ∧
+      (∀ v : PhysSpace,
+        (∀ t : ℝ, 0 ≤ t → S.bulk.pair t v v = S.bulk.pair 0 v v) →
+        S.bulk.pair 0 (S.bulk.centeredPart v) (S.bulk.centeredPart v) = 0) ∧
+      0 < S.bulk.spectralLowerEdge S.bulk.centered ∧
+      (∃ Λ : ℝ, 0 < Λ ∧ S.bulk.spectralLowerEdge S.bulk.centered ≤ Λ) ∧
+      S.bulk.spectralLowerEdge S.bulk.centered =
+        S.bulk.spectralLowerEdge (fun v => S.bulk.centered v ∧ S.bulk.isLinear v)) :
+    (∃ (X : S.bulk.LimitLaw) (W : ReconstructedWightmanData S.bulk.Test PhysSpace),
       (∀ f : S.bulk.Test,
-        Filter.Tendsto (fun R => S.bulk.charFn_R R f) Filter.atTop (nhds (S.bulk.lawCharFn X f))) ∧
+        Filter.Tendsto (fun k => S.bulk.charFn_R k f) Filter.atTop (nhds (S.bulk.lawCharFn X f))) ∧
       S.IsOSReconstructionOf W X ∧ ¬ S.IsGaussianWightman W) ∧
-    (∀ v : S.bulk.ReflSpace,
+    (∀ v : PhysSpace,
       (∀ t : ℝ, 0 ≤ t → S.bulk.pair t v v = S.bulk.pair 0 v v) →
       S.bulk.pair 0 (S.bulk.centeredPart v) (S.bulk.centeredPart v) = 0) ∧
     0 < S.bulk.spectralLowerEdge S.bulk.centered ∧
     (∃ Λ : ℝ, 0 < Λ ∧ S.bulk.spectralLowerEdge S.bulk.centered ≤ Λ) := by
   obtain ⟨⟨X, hX_char, hX_mom, _, ⟨f0, hf0_ne⟩⟩, h_posTime, _, _, _, _, h_unique_vac,
-      hgap_pos, hgap_fin, _⟩ := bulk_scaling_limit_proof S.bulk
+      hgap_pos, hgap_fin, _⟩ := h_bulk
   have hX_char' : ∀ f : S.bulk.Test,
-      Filter.Tendsto (fun R => S.bulk.charFn_R R f) Filter.atTop (nhds (S.bulk.lawCharFn X f)) :=
+      Filter.Tendsto (fun k => S.bulk.charFn_R k f) Filter.atTop (nhds (S.bulk.lawCharFn X f)) :=
     fun f => (hX_char f).1
   obtain ⟨C1, hC1_pos, hC1_bound⟩ := linear_growth_factorial_bound S.C_holder S.C_holder_pos
   have h_lin_growth : ∃ C1 : ℝ, 0 < C1 ∧ ∀ (j : ℕ) (fs : Fin j → S.bulk.Test),
@@ -522,11 +774,11 @@ theorem main_wightman_theory_proof
   have h_eucl : ∀ (g : S.bulk.Eucl) (j : ℕ) (fs : Fin j → S.bulk.Test),
       S.bulk.lawMom X j (fun i => S.bulk.act g (fs i)) = S.bulk.lawMom X j fs :=
     fun g j fs => (hX_mom j fs).2 g
-  have h_cluster : ∀ v : S.bulk.ReflSpace, S.bulk.centered v →
+  have h_cluster : ∀ v : PhysSpace, S.bulk.centered v →
       ∃ C : ℝ, 0 ≤ C ∧ ∀ t : ℝ, 0 ≤ t →
         S.bulk.pair t v v ≤ C * Real.exp (-S.bulk.decayRate * t) := by
     have hmem : S.bulk.decayRate ∈ S.bulk.decayRateSet S.bulk.centered := by
-      rw [bulk_decayRateSet_eq_linear S.bulk]
+      rw [bulk_decayRateSet_eq_linear_local S.bulk]
       intro w hw
       exact S.bulk.linear_exp_decay w hw.1 hw.2
     exact hmem
@@ -538,47 +790,59 @@ theorem main_wightman_theory_proof
 
 /-- Hypothesis-parametrized proof of Theorem 1.1(b). -/
 theorem main_isolated_mass_shells_of
+    {reg : Regime} {seq : RegimeSequence reg}
     {DenseSub FockSpace PhysSpace : Type}
     [NormedAddCommGroup DenseSub] [NormedSpace ℂ DenseSub]
     [NormedAddCommGroup FockSpace] [NormedSpace ℂ FockSpace] [CompleteSpace FockSpace]
-    [NormedAddCommGroup PhysSpace] [NormedSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
-    (S : MainTheoremSystem DenseSub FockSpace PhysSpace)
-    (h_torus : ∀ y : ℝ, 0 < y → y < 2 * S.shells.torus.traceSys.m →
-      ∃ C_y : ℝ, ∃ R_y w_y : ℕ, 0 < C_y ∧
-        ∀ R j : ℕ, R_y ≤ R → w_y ≤ 2 ^ j →
-          ((S.shells.torus.traceSys.spec R (2 ^ j) (2 ^ j)).eigCount y : ℝ) ≤
+    [NormedAddCommGroup PhysSpace] [InnerProductSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
+    (S : MainTheoremSystem reg seq DenseSub FockSpace PhysSpace)
+    (h_torus : ∀ y : ℝ, 0 < y → y < 2 * S.shells.torus.m →
+      ∃ C_y : ℝ, ∃ k_y w_y : ℕ, 0 < C_y ∧
+        ∀ k j : ℕ, k_y ≤ k → w_y ≤ 2 ^ j →
+          ((S.shells.torus.spec k (2 ^ j) (2 ^ j) Nat.one_le_two_pow Nat.one_le_two_pow).eigCount y : ℝ) ≤
             C_y * ((2 ^ j : ℕ) : ℝ) ^ 2)
-    (b : ℝ) (hb : b < 2 * S.shells.torus.traceSys.m) :
-    FiniteShellsUpTo S.shells.massSpec S.shells.multiplicity S.shells.torus.traceSys.m b ∧
-    (∀ lam ∈ S.shells.massSpec ∩ Set.Icc S.shells.torus.traceSys.m b,
-      IsolatedInMassSpec S.shells.massSpec lam ∧ S.shells.multiplicity lam < ⊤) := by
+    (b : ℝ) (hb : b < 2 * S.shells.torus.m) :
+    FiniteShellsUpTo S.shells.massSpec S.shells.multiplicity S.shells.torus.m b ∧
+    (∀ lam ∈ S.shells.massSpec ∩ Set.Icc S.shells.torus.m b,
+      IsolatedInMassSpec S.shells.massSpec lam ∧
+      0 < S.shells.multiplicity lam ∧ S.shells.multiplicity lam < ⊤) := by
   have h := all_shells_below_threshold_of S.shells h_torus b hb
   exact ⟨h.1, h.2.1⟩
 
-/-- Hypothesis-parametrized proof of Theorem 1.1(c). -/
+/-- Hypothesis-parametrized proof of Theorem 1.1(c), deriving the missing-atom faster-decay
+contradiction directly from `linSpecMeasure` via `sec5_no_atom_faster_decay`. -/
 theorem main_spin_covariance_asymptotic_of
+    {reg : Regime} {seq : RegimeSequence reg}
     {DenseSub FockSpace PhysSpace : Type}
     [NormedAddCommGroup DenseSub] [NormedSpace ℂ DenseSub]
     [NormedAddCommGroup FockSpace] [NormedSpace ℂ FockSpace] [CompleteSpace FockSpace]
-    [NormedAddCommGroup PhysSpace] [NormedSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
-    (S : MainTheoremSystem DenseSub FockSpace PhysSpace)
-    (h_torus : ∀ y : ℝ, 0 < y → y < 2 * S.shells.torus.traceSys.m →
-      ∃ C_y : ℝ, ∃ R_y w_y : ℕ, 0 < C_y ∧
-        ∀ R j : ℕ, R_y ≤ R → w_y ≤ 2 ^ j →
-          ((S.shells.torus.traceSys.spec R (2 ^ j) (2 ^ j)).eigCount y : ℝ) ≤
+    [NormedAddCommGroup PhysSpace] [InnerProductSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
+    (S : MainTheoremSystem reg seq DenseSub FockSpace PhysSpace)
+    (h_torus : ∀ y : ℝ, 0 < y → y < 2 * S.shells.torus.m →
+      ∃ C_y : ℝ, ∃ k_y w_y : ℕ, 0 < C_y ∧
+        ∀ k j : ℕ, k_y ≤ k → w_y ≤ 2 ^ j →
+          ((S.shells.torus.spec k (2 ^ j) (2 ^ j) Nat.one_le_two_pow Nat.one_le_two_pow).eigCount y : ℝ) ≤
             C_y * ((2 ^ j : ℕ) : ℝ) ^ 2) :
-    0 < (S.spinMeasure {S.shells.torus.traceSys.m}).toReal ∧
+    0 < (S.spinMeasure {S.shells.torus.m}).toReal ∧
     ∃ ε C : ℝ, 0 < ε ∧ 0 ≤ C ∧
       ∀ r : ℝ, 1 ≤ r →
-        |S.spinCov r - (S.spinMeasure {S.shells.torus.traceSys.m}).toReal *
-          yukawaKernel r S.shells.torus.traceSys.m| ≤
-          C * (Real.exp (-(S.shells.torus.traceSys.m + ε) * r) / r) := by
-  set m := S.shells.torus.traceSys.m
-  have hm : 0 < m := S.shells.torus.traceSys.hm
+        |S.spinCov r - (S.spinMeasure {S.shells.torus.m}).toReal *
+          yukawaKernel r S.shells.torus.m| ≤
+          C * (Real.exp (-(S.shells.torus.m + ε) * r) / r) := by
+  set m := S.shells.torus.m
+  have hm : 0 < m := S.shells.torus.hm
   have hshells := all_shells_below_threshold_of S.shells h_torus m (by linarith)
   obtain ⟨_, δ, hδ, hδ_sep⟩ := hshells.2.2.1
   set ε : ℝ := δ / 3 with hε_def
   have hε : 0 < ε := by linarith
+  have hdisj_below : Disjoint (Set.Iio m) S.shells.massSpec := by
+    rw [Set.disjoint_left]
+    intro lam hlam hspec
+    have h1 : lam < m := hlam
+    have h2 : m ≤ lam := S.shells.massSpec_ge_m lam hspec
+    linarith
+  have hbelow_zero : S.spinMeasure (Set.Iio m) = 0 :=
+    S.spinMeasure_supported (Set.Iio m) measurableSet_Iio hdisj_below
   have hdisj_gap : Disjoint (Set.Ioo m (m + 2 * ε)) S.shells.massSpec := by
     rw [Set.disjoint_left]
     intro lam hlam hspec
@@ -591,11 +855,22 @@ theorem main_spin_covariance_asymptotic_of
   have hZ_pos : 0 < (S.spinMeasure {m}).toReal := by
     rcases eq_or_lt_of_le (ENNReal.toReal_nonneg (a := S.spinMeasure {m})) with hZ0 | hZpos
     · exfalso
-      have hmem_lin : m + ε ∈ S.bulk.decayRateSet (fun v => S.bulk.centered v ∧ S.bulk.isLinear v) :=
-        S.no_atom_implies_faster_decay ε hε hZ0.symm hgap_zero
+      have hatom_zero : S.spinMeasure {m} = 0 := by
+        by_contra hne
+        have hpos : 0 < (S.spinMeasure {m}).toReal :=
+          ENNReal.toReal_pos hne S.spinMeasure_atom_ne_top
+        linarith
+      have hmem_lin : m + ε ∈ S.bulk.decayRateSet (fun v => S.bulk.centered v ∧ S.bulk.isLinear v) := by
+        intro w hw
+        have := S.linSpecMeasure_finite w hw.1 hw.2
+        refine ⟨(S.linSpecMeasure w Set.univ).toReal, ENNReal.toReal_nonneg, fun t ht => ?_⟩
+        rw [S.linSpecMeasure_pair_eq w hw.1 hw.2 t ht]
+        exact sec5_no_atom_faster_decay (S.linSpecMeasure w) S.spinMeasure m ε hε
+          hbelow_zero hatom_zero hgap_zero
+          (S.linSpecMeasure_mass_ac w hw.1 hw.2) (S.linSpecMeasure_energy_ge_mass w hw.1 hw.2) t ht
       have hmem_cen : m + ε ∈ S.bulk.decayRateSet S.bulk.centered := by
-        rw [bulk_decayRateSet_eq_linear S.bulk]; exact hmem_lin
-      obtain ⟨Λ, _, hΛ⟩ := bulk_decayRateSet_bddAbove S.bulk
+        rw [bulk_decayRateSet_eq_linear_local S.bulk]; exact hmem_lin
+      obtain ⟨Λ, _, hΛ⟩ := bulk_decayRateSet_bddAbove_local S.bulk
       have hle : m + ε ≤ S.bulk.spectralLowerEdge S.bulk.centered :=
         le_csSup ⟨Λ, hΛ⟩ hmem_cen
       linarith [S.h_gap_shells]
@@ -725,13 +1000,15 @@ theorem main_spin_covariance_asymptotic_of
     _ = C * (Real.exp (-(m + ε) * r) / r) := by rw [hfac_def, hC_def]; ring
 
 /-- Theorem 1.1(d): Existence of incoming and outgoing connected Poincaré-intertwining linear
-isometries agreeing with the natural map on the full vacuum and one-particle sector. -/
+isometries agreeing with the natural map on the full vacuum and one-particle sector. The statement is
+about a given `MainTheoremSystem`. That its data are those of the theory is an input. -/
 theorem main_scattering_isometries_proof
+    {reg : Regime} {seq : RegimeSequence reg}
     {DenseSub FockSpace PhysSpace : Type}
     [NormedAddCommGroup DenseSub] [NormedSpace ℂ DenseSub]
     [NormedAddCommGroup FockSpace] [NormedSpace ℂ FockSpace] [CompleteSpace FockSpace]
-    [NormedAddCommGroup PhysSpace] [NormedSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
-    (S : MainTheoremSystem DenseSub FockSpace PhysSpace) :
+    [NormedAddCommGroup PhysSpace] [InnerProductSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
+    (S : MainTheoremSystem reg seq DenseSub FockSpace PhysSpace) :
     ∃ W_in W_out : FockSpace →ₗᵢ[ℂ] PhysSpace,
       (∀ ψ : DenseSub,
         Filter.Tendsto (fun t : ℝ => S.scattering.cook t ψ) Filter.atBot (nhds (W_in (S.scattering.embed ψ))) ∧
@@ -744,17 +1021,19 @@ theorem main_scattering_isometries_proof
   (haag_ruelle_scattering_proof S.scattering).1
 
 /-- Theorem 1.1(e): The two-particle continuum generated by pairs of lightest particles of mass
-`m` is continuous (atomless) and has exact invariant mass spectral support `[2m, ∞)`. -/
+`m` is continuous (atomless) and has exact invariant mass spectral support `[2m, ∞)`. The statement is
+about a given `MainTheoremSystem`. That its data are those of the theory is an input. -/
 theorem main_two_particle_continuum_proof
+    {reg : Regime} {seq : RegimeSequence reg}
     {DenseSub FockSpace PhysSpace : Type}
     [NormedAddCommGroup DenseSub] [NormedSpace ℂ DenseSub]
     [NormedAddCommGroup FockSpace] [NormedSpace ℂ FockSpace] [CompleteSpace FockSpace]
-    [NormedAddCommGroup PhysSpace] [NormedSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
-    (S : MainTheoremSystem DenseSub FockSpace PhysSpace) :
-    measureSupport S.scattering.twoParticleMassMeasure = Set.Ici (2 * S.shells.torus.traceSys.m) ∧
+    [NormedAddCommGroup PhysSpace] [InnerProductSpace ℂ PhysSpace] [CompleteSpace PhysSpace]
+    (S : MainTheoremSystem reg seq DenseSub FockSpace PhysSpace) :
+    measureSupport S.scattering.twoParticleMassMeasure = Set.Ici (2 * S.shells.torus.m) ∧
     (∀ M : ℝ, S.scattering.twoParticleMassMeasure {M} = 0) := by
   have h := (haag_ruelle_scattering_proof S.scattering).2
-  have hm_eq : S.scattering.m = S.shells.torus.traceSys.m := by
+  have hm_eq : S.scattering.m = S.shells.torus.m := by
     rw [S.h_gap_scat, S.h_gap_shells]
   rwa [hm_eq] at h
 

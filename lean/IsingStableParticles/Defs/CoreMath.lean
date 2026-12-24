@@ -28,6 +28,51 @@ inductive Regime where
   | thermal (u : ℝ)
   | magnetic (u : ℝ) (hu : u ≠ 0)
 
+/-- The fixed scaled magnetic field parameter `u` of a regime. -/
+def Regime.fieldVal : Regime → ℝ
+  | .thermal u => u
+  | .magnetic u _ => u
+
+/-- An admissible approach to the scaling limit in a chosen `Regime` (Section 2, P154–179):
+- in `thermal u`, any sequence `β_k → β_c` with `0 < β_k < β_c`, numbers `χ_k > 0` (for the zero-field
+ susceptibility) and `ξ_k > 0` (for the second-moment length), rounded correlation length `R_k = ⌊ξ_k + 1/2⌋ ≥ 3`,
+ `R_k → ∞`, normalization `S_k = √(R_k³ χ_k)`, and field `h_k = u / S_k`;
+- in `magnetic u hu`, `β_k = β_c > 0`, `R_k ≥ 3`, `R_k → ∞`, critical scale `S_k = s_R(R_k) > 0`,
+ and field `h_k = u / S_k`.
+The fields ask only for these relations. That `χ_k` is the susceptibility and `ξ_k` the second-moment length of
+the Ising model is the intended meaning, not a field. -/
+structure RegimeSequence (reg : Regime) where
+  β_c : ℝ
+  hβc : 0 < β_c
+  β : ℕ → ℝ
+  χ : ℕ → ℝ
+  ξ : ℕ → ℝ
+  s_scale : ℕ → ℝ
+  R : ℕ → ℕ
+  S : ℕ → ℝ
+  h : ℕ → ℝ
+  R_ge_three : ∀ k, 3 ≤ R k
+  R_tendsto : Filter.Tendsto R Filter.atTop Filter.atTop
+  S_pos : ∀ k, 0 < S k
+  h_def : ∀ k, h k = reg.fieldVal / S k
+  β_regime : match reg with
+    | .thermal _ =>
+      (∀ k, 0 < β k ∧ β k < β_c ∧ 0 < χ k ∧ 0 < ξ k ∧
+        R k = Nat.floor (ξ k + 1 / 2) ∧ (S k) ^ 2 = ((R k : ℝ) ^ 3) * χ k) ∧
+      Filter.Tendsto β Filter.atTop (nhds β_c)
+    | .magnetic _ _ =>
+      ∀ k, β k = β_c ∧ S k = s_scale (R k)
+
+/-- Every lattice scale in a `RegimeSequence` is strictly positive (`R_k ≥ 3`). -/
+lemma RegimeSequence.R_pos {reg : Regime} (seq : RegimeSequence reg) (k : ℕ) : 0 < seq.R k :=
+  lt_of_lt_of_le (by decide : 0 < 3) (seq.R_ge_three k)
+
+/-- Every inverse temperature in a `RegimeSequence` is strictly positive. -/
+lemma RegimeSequence.β_pos {reg : Regime} (seq : RegimeSequence reg) (k : ℕ) : 0 < seq.β k := by
+  cases reg with
+  | thermal u => exact (seq.β_regime.1 k).1
+  | magnetic u hu => rw [(seq.β_regime k).1]; exact seq.hβc
+
 /-! ### `(1, 2)`-dimensional Minkowski kinematics (Section 5.4) -/
 
 /-- A three-momentum `k = (k⁰, k¹, k²)` in `(1 + 2)`-dimensional Minkowski space. -/
