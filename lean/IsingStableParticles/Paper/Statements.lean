@@ -7269,13 +7269,15 @@ theorem sec5_D3_W9_separate_ordered_tests_density
       {x | (∀ i, 0 < (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 < (x j).2.2}
     let OrdTest : ∀ n : ℕ, ((Fin n → ℝ × ℝ × ℝ) → ℂ) → Prop := fun n f =>
       ContDiff ℝ (⊤ : ℕ∞) f ∧ HasCompactSupport f ∧ tsupport f ⊆ Ord n
-    -- (c1-c4) Hilbert space as completion of time-ordered joint compact tests
+    -- (c1-c4) Hilbert space as completion of Schwartz ordered tests, continuous in Schwartz topology
     P_ord 0 (fun _ => (1 : ℂ)) = Ω →
     (∀ (n : ℕ) (a b : ℂ) (f g : (Fin n → ℝ × ℝ × ℝ) → ℂ),
       OrdTest n f → OrdTest n g →
       P_ord n (fun x => a * f x + b * g x) = a • P_ord n f + b • P_ord n g) →
-    closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
-      OrdTest n f ∧ v = P_ord n f} : Set H) = Set.univ →
+    closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ),
+      (∀ x, x ∉ Ord n → f x = 0) ∧ v = P_ord n f} : Set H) = Set.univ →
+    (∀ n : ℕ, ContinuousOn (fun f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ => P_ord n f)
+      {f | ∀ x, x ∉ Ord n → f x = 0}) →
     (∀ (k n : ℕ) (g : (Fin k → ℝ × ℝ × ℝ) → ℂ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
       OrdTest k g → OrdTest n f →
       @inner ℂ H _ (P_ord k g) (P_ord n f) =
@@ -8087,13 +8089,15 @@ theorem main_results_all_10_from_cited_inputs_Froehlich_and_SNAG
             ∫ k : ℝ × ℝ × ℝ, Complex.exp (Complex.I * ((mink k a : ℝ) : ℂ)) ∂ν) →
           ∀ t : ℝ, 0 ≤ t → @inner ℂ H _ ψ (R_t t ψ) =
             ((∫ k : ℝ × ℝ × ℝ, Real.exp (-t * k.2.2) ∂ν : ℝ) : ℂ)) ∧
-        -- (c1-c4) Hilbert space as completion of time-ordered joint compact tests
+        -- (c1-c4) Hilbert space as completion of Schwartz ordered tests, continuous in Schwartz topology
         P_ord 0 (fun _ => (1 : ℂ)) = Φ [] ∧
         (∀ (n : ℕ) (a b : ℂ) (f g : (Fin n → ℝ × ℝ × ℝ) → ℂ),
           OrdTest n f → OrdTest n g →
           P_ord n (fun x => a * f x + b * g x) = a • P_ord n f + b • P_ord n g) ∧
-        closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
-          OrdTest n f ∧ v = P_ord n f} : Set H) = Set.univ ∧
+        closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ),
+          (∀ x, x ∉ Ord n → f x = 0) ∧ v = P_ord n f} : Set H) = Set.univ ∧
+        (∀ n : ℕ, ContinuousOn (fun f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ => P_ord n f)
+          {f | ∀ x, x ∉ Ord n → f x = 0}) ∧
         (∀ (k n : ℕ) (g : (Fin k → ℝ × ℝ × ℝ) → ℂ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
           OrdTest k g → OrdTest n f →
           @inner ℂ H _ (P_ord k g) (P_ord n f) =

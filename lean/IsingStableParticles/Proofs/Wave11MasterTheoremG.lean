@@ -2198,13 +2198,15 @@ public theorem main_results_all_10_from_cited_inputs_Froehlich_and_SNAG_proof
             ∫ k : ℝ × ℝ × ℝ, Complex.exp (Complex.I * ((mink k a : ℝ) : ℂ)) ∂ν) →
           ∀ t : ℝ, 0 ≤ t → @inner ℂ H _ ψ (R_t t ψ) =
             ((∫ k : ℝ × ℝ × ℝ, Real.exp (-t * k.2.2) ∂ν : ℝ) : ℂ)) ∧
-        -- (c1-c4) Hilbert space as completion of time-ordered joint compact tests
+        -- (c1-c4) Hilbert space as completion of Schwartz ordered tests, continuous in Schwartz topology
         P_ord 0 (fun _ => (1 : ℂ)) = Φ [] ∧
         (∀ (n : ℕ) (a b : ℂ) (f g : (Fin n → ℝ × ℝ × ℝ) → ℂ),
           OrdTest n f → OrdTest n g →
           P_ord n (fun x => a * f x + b * g x) = a • P_ord n f + b • P_ord n g) ∧
-        closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
-          OrdTest n f ∧ v = P_ord n f} : Set H) = Set.univ ∧
+        closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ),
+          (∀ x, x ∉ Ord n → f x = 0) ∧ v = P_ord n f} : Set H) = Set.univ ∧
+        (∀ n : ℕ, ContinuousOn (fun f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ => P_ord n f)
+          {f | ∀ x, x ∉ Ord n → f x = 0}) ∧
         (∀ (k n : ℕ) (g : (Fin k → ℝ × ℝ × ℝ) → ℂ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
           OrdTest k g → OrdTest n f →
           @inner ℂ H _ (P_ord k g) (P_ord n f) =
@@ -2853,8 +2855,8 @@ public theorem main_results_all_10_from_cited_inputs_Froehlich_and_SNAG_proof
   obtain ⟨hB, hC1, hC2'⟩ := sec5_D0_froehlich_axioms_from_F_proof Δ hΔ P X_bar F.aem F.lin F.bd
     hH1 hH3
   obtain ⟨H, k1, k2, k3, Φ, U, B₁, B₂, R_t, P_ord, S_fn, V_fn, a_lin, a_norm, a_herm, a_dense,
-    a_loc, a_U0, a_Uadd, a_Uiso, a_Ucont, a_UΦ, a_B1, a_B2, a2, a3, hb, c0, c1, c2, c3, c4, c5, d1,
-    d2, e1, e2, e3, e4⟩ := hFr P X_bar F.aem F.lin hH1 F.eucl hB hC1 hC2'
+    a_loc, a_U0, a_Uadd, a_Uiso, a_Ucont, a_UΦ, a_B1, a_B2, a2, a3, hb, c0, c1, c2, c2_cont, c3,
+    c4, c5, d1, d2, e1, e2, e3, e4⟩ := hFr P X_bar F.aem F.lin hH1 F.eucl hB hC1 hC2'
   clear hFr hB hC1 hC2' hH3
   obtain ⟨b10, b1add, b1iso, b1cont, b1U, b1Φ⟩ := a_B1
   obtain ⟨b20, b2add, b2iso, b2cont, b2U, b2Φ⟩ := a_B2
@@ -2863,8 +2865,8 @@ public theorem main_results_all_10_from_cited_inputs_Froehlich_and_SNAG_proof
     (hSNAG H U a_U0 a_Uadd a_Uiso a_Ucont) a3 hb
   have hW2 := sec5_D1_W2_temperedness_from_vev_proof Φ a_herm a2
   obtain ⟨p_ord, p0, p1, p2, p3, p4⟩ := sec5_D3_W9_separate_ordered_tests_density_proof P X_bar
-    (Φ []) U R_t P_ord S_fn c0 c1 c2 c3 c4 c5 d1 d2
-  clear hSNAG a3 hb c0 c1 c2 c3 c4 c5 a2
+    (Φ []) U R_t P_ord S_fn c0 c1 c2 c2_cont c3 c4 c5 d1 d2
+  clear hSNAG a3 hb c0 c1 c2 c2_cont c3 c4 c5 a2
   obtain ⟨hcum, j, M, hgap⟩ := gembed hΔ F W a_norm ⟨p0, p1, p2, p3, p4⟩ E5 E6
   have S : GSpec m (Φ []) U B₁ B₂ R_t E μ_spec := gspec_mk F.hm a_norm a_U0 a_Uadd a_Uiso a_Ucont
     (fun a => a_UΦ a (gTsh a) (gTsh_apply a) [])

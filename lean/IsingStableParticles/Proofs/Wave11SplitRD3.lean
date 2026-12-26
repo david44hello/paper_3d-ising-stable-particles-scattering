@@ -14,7 +14,10 @@ public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 public import Mathlib.Topology.Algebra.Support
 
+import Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension
+import Mathlib.Analysis.Calculus.ContDiff.Bounds
 import Mathlib.Analysis.Calculus.ContDiff.Operations
+import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Geometry.Manifold.PartitionOfUnity
 import Mathlib.MeasureTheory.Constructions.Pi
 import Mathlib.MeasureTheory.Integral.Prod
@@ -382,9 +385,405 @@ theorem w11D3_reindex {H : Type} (P_ord : ∀ n : ℕ, ((Fin n → ℝ × ℝ ×
   have hfun : L.get = g := funext fun i => hg i.1 i.2
   rw [hfun]
 
+/-! ### Section 5.1: compactly supported ordered tests are dense in Schwartz ordered tests -/
+
+private lemma w11D3_add_one_pow_le (x : ℝ) (hx : 0 ≤ x) (k : ℕ) :
+    (x + 1) ^ k ≤ 2 ^ k * (x ^ k + 1) := by
+  have h1 : x + 1 ≤ 2 * max x 1 := by
+    have := le_max_left x 1
+    have := le_max_right x 1
+    linarith
+  have h2 : (x + 1) ^ k ≤ (2 * max x 1) ^ k := pow_le_pow_left₀ (by linarith) h1 k
+  rw [mul_pow] at h2
+  refine h2.trans (mul_le_mul_of_nonneg_left ?_ (by positivity))
+  rcases le_total x 1 with hle | hge
+  · rw [max_eq_right hle, one_pow]
+    linarith [pow_nonneg hx k]
+  · rw [max_eq_left hge]
+    linarith
+
+/-- Uniform `O(‖a‖)` bound on every Schwartz seminorm of a small translation `f (· - a) - f`. -/
+private lemma w11D3_shift_seminorm_le (n : ℕ)
+    (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ) (a : Fin n → ℝ × ℝ × ℝ) (ha : ‖a‖ ≤ 1)
+    (k l : ℕ) :
+    SchwartzMap.seminorm ℝ k l (f.compSubConstCLM ℂ a - f) ≤
+      ‖a‖ * (2 ^ k * (SchwartzMap.seminorm ℝ k (l + 1) f + SchwartzMap.seminorm ℝ 0 (l + 1) f)) := by
+  set M : ℝ := 2 ^ k * (SchwartzMap.seminorm ℝ k (l + 1) f + SchwartzMap.seminorm ℝ 0 (l + 1) f)
+  have hM : 0 ≤ M :=
+    mul_nonneg (by positivity) (add_nonneg (apply_nonneg _ _) (apply_nonneg _ _))
+  refine SchwartzMap.seminorm_le_bound ℝ k l _ (mul_nonneg (norm_nonneg a) hM) fun x => ?_
+  have hf_sub : ((f.compSubConstCLM ℂ a - f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ) :
+      (Fin n → ℝ × ℝ × ℝ) → ℂ) = (fun y => f (y - a)) - (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) := by
+    ext y
+    rfl
+  have hsm_sh : ContDiff ℝ (l : ℕ∞) (fun y : Fin n → ℝ × ℝ × ℝ => f (y - a)) :=
+    ((f.smooth ⊤).comp (contDiff_id.sub contDiff_const)).of_le (mod_cast le_top)
+  have hsm_f : ContDiff ℝ (l : ℕ∞) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) :=
+    (f.smooth ⊤).of_le (mod_cast le_top)
+  have hd_sub : iteratedFDeriv ℝ l (f.compSubConstCLM ℂ a - f) x =
+      iteratedFDeriv ℝ l (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) (x - a) -
+        iteratedFDeriv ℝ l (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) x := by
+    rw [hf_sub, iteratedFDeriv_sub hsm_sh hsm_f, Pi.sub_apply,
+      iteratedFDeriv_comp_sub (𝕜 := ℝ) (f := (f : (Fin n → ℝ × ℝ × ℝ) → ℂ)) l a x]
+  rw [hd_sub]
+  rcases eq_or_lt_of_le (pow_nonneg (norm_nonneg x) k) with hxk0 | hxk_pos
+  · rw [← hxk0, zero_mul]
+    exact mul_nonneg (norm_nonneg a) hM
+  · have hg_diff : ∀ y, DifferentiableAt ℝ (iteratedFDeriv ℝ l (f : (Fin n → ℝ × ℝ × ℝ) → ℂ)) y :=
+      fun y => (f.smooth ((l + 1 : ℕ) : ℕ∞)).differentiable_iteratedFDeriv
+        (by exact_mod_cast Nat.lt_succ_self l) y
+    have hg_bound : ∀ y ∈ segment ℝ x (x - a),
+        ‖fderiv ℝ (iteratedFDeriv ℝ l (f : (Fin n → ℝ × ℝ × ℝ) → ℂ)) y‖ ≤ M / ‖x‖ ^ k := by
+      intro y hy
+      rw [norm_fderiv_iteratedFDeriv, le_div_iff₀ hxk_pos, mul_comm]
+      have hxy : ‖x - y‖ ≤ 1 := by
+        rcases hy with ⟨t₁, t₂, ht₁, ht₂, hsum, hcomb⟩
+        have hdiff : x - y = t₂ • a := by
+          calc x - y = (t₁ + t₂) • x - (t₁ • x + t₂ • (x - a)) := by rw [hsum, one_smul, hcomb]
+            _ = t₂ • a := by rw [add_smul, smul_sub]; abel
+        rw [hdiff, norm_smul, Real.norm_of_nonneg ht₂]
+        calc t₂ * ‖a‖ ≤ 1 * 1 := mul_le_mul (by linarith) ha (norm_nonneg a) zero_le_one
+          _ = 1 := one_mul 1
+      have hx_le : ‖x‖ ≤ ‖y‖ + 1 := by
+        calc ‖x‖ = ‖y + (x - y)‖ := by abel_nf
+          _ ≤ ‖y‖ + ‖x - y‖ := norm_add_le _ _
+          _ ≤ ‖y‖ + 1 := by linarith
+      have hxk : ‖x‖ ^ k ≤ 2 ^ k * (‖y‖ ^ k + 1) :=
+        (pow_le_pow_left₀ (norm_nonneg x) hx_le k).trans
+          (w11D3_add_one_pow_le ‖y‖ (norm_nonneg y) k)
+      have h1 := SchwartzMap.le_seminorm ℝ k (l + 1) f y
+      have h0 := SchwartzMap.le_seminorm ℝ 0 (l + 1) f y
+      simp only [pow_zero, one_mul] at h0
+      calc ‖x‖ ^ k * ‖iteratedFDeriv ℝ (l + 1) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) y‖
+          ≤ 2 ^ k * (‖y‖ ^ k + 1) *
+              ‖iteratedFDeriv ℝ (l + 1) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) y‖ :=
+            mul_le_mul_of_nonneg_right hxk (norm_nonneg _)
+        _ = 2 ^ k * (‖y‖ ^ k * ‖iteratedFDeriv ℝ (l + 1) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) y‖ +
+              ‖iteratedFDeriv ℝ (l + 1) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) y‖) := by ring
+        _ ≤ M := mul_le_mul_of_nonneg_left (add_le_add h1 h0) (by positivity)
+    have hmvt := Convex.norm_image_sub_le_of_norm_fderiv_le (𝕜 := ℝ)
+      (f := iteratedFDeriv ℝ l (f : (Fin n → ℝ × ℝ × ℝ) → ℂ))
+      (fun y _ => hg_diff y) hg_bound (convex_segment x (x - a))
+      (left_mem_segment ℝ x (x - a)) (right_mem_segment ℝ x (x - a))
+    have hsub_norm : ‖(x - a) - x‖ = ‖a‖ := by
+      rw [show (x - a) - x = -a by abel, norm_neg]
+    rw [hsub_norm] at hmvt
+    calc ‖x‖ ^ k * ‖iteratedFDeriv ℝ l (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) (x - a) -
+            iteratedFDeriv ℝ l (f : (Fin n → ℝ × ℝ × ℝ) → ℂ) x‖
+        ≤ ‖x‖ ^ k * (M / ‖x‖ ^ k * ‖a‖) := mul_le_mul_of_nonneg_left hmvt hxk_pos.le
+      _ = ‖a‖ * M := by field_simp [hxk_pos.ne']
+
+/-- Positive staggered time shifts converge to `f` in the Schwartz topology. -/
+private lemma w11D3_shift_tendsto (n : ℕ) (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ) :
+    Filter.Tendsto
+      (fun m : ℕ => f.compSubConstCLM ℂ (fun i : Fin n => (0, 0, ((i.1 : ℝ) + 1) / ((m : ℝ) + 1))))
+      Filter.atTop (nhds f) := by
+  rw [(schwartz_withSeminorms ℝ (Fin n → ℝ × ℝ × ℝ) ℂ).tendsto_nhds _ f]
+  intro p ε hε
+  set a : ℕ → Fin n → ℝ × ℝ × ℝ :=
+    fun m i => (0, 0, ((i.1 : ℝ) + 1) / ((m : ℝ) + 1))
+  have ha_le : ∀ m : ℕ, ‖a m‖ ≤ (n : ℝ) / ((m : ℝ) + 1) := by
+    intro m
+    have hm_pos : (0 : ℝ) < (m : ℝ) + 1 := by positivity
+    refine (pi_norm_le_iff_of_nonneg (div_nonneg (Nat.cast_nonneg n) hm_pos.le)).2 fun i => ?_
+    have hi_nonneg : (0 : ℝ) ≤ ((i.1 : ℝ) + 1) / ((m : ℝ) + 1) := by positivity
+    have hnorm : ‖a m i‖ = ((i.1 : ℝ) + 1) / ((m : ℝ) + 1) := by
+      simp only [a, Prod.norm_def, norm_zero, Real.norm_eq_abs, abs_of_nonneg hi_nonneg,
+        max_eq_right hi_nonneg]
+    rw [hnorm]
+    have hi : ((i.1 : ℝ) + 1) ≤ (n : ℝ) := by exact_mod_cast i.2
+    exact div_le_div_of_nonneg_right hi hm_pos.le
+  set M : ℝ := 2 ^ p.1 * (SchwartzMap.seminorm ℝ p.1 (p.2 + 1) f +
+    SchwartzMap.seminorm ℝ 0 (p.2 + 1) f)
+  have hM : 0 ≤ M := mul_nonneg (by positivity) (add_nonneg (apply_nonneg _ _) (apply_nonneg _ _))
+  have hlim : Filter.Tendsto (fun m : ℕ => ((n : ℝ) / ((m : ℝ) + 1)) * M) Filter.atTop (nhds 0) := by
+    have h0 : Filter.Tendsto (fun m : ℕ => (n : ℝ) / ((m : ℝ) + 1)) Filter.atTop (nhds 0) :=
+      tendsto_const_nhds.div_atTop
+        (Filter.tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)
+    simpa using h0.mul_const M
+  filter_upwards [Filter.eventually_ge_atTop n, hlim.eventually (gt_mem_nhds hε)] with m hm hlt
+  have ha1 : ‖a m‖ ≤ 1 := (ha_le m).trans ((div_le_one (by positivity)).2 (by
+    have hmn : (n : ℝ) ≤ (m : ℝ) := Nat.cast_le.2 hm
+    linarith))
+  have hbd : schwartzSeminormFamily ℝ (Fin n → ℝ × ℝ × ℝ) ℂ p (f.compSubConstCLM ℂ (a m) - f) ≤
+      ((n : ℝ) / ((m : ℝ) + 1)) * M :=
+    (w11D3_shift_seminorm_le n f (a m) ha1 p.1 p.2).trans
+      (mul_le_mul_of_nonneg_right (ha_le m) hM)
+  exact hbd.trans_lt hlt
+
+/-- Staggered positive time shift moves the topological support strictly inside `Ord n`. -/
+private lemma w11D3_shift_tsupport_subset (n : ℕ) (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ)
+    (hf : ∀ x, x ∉ {x : Fin n → ℝ × ℝ × ℝ |
+      (∀ i, 0 < (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 < (x j).2.2} → f x = 0)
+    (δ : ℝ) (hδ : 0 < δ) :
+    tsupport ((f.compSubConstCLM ℂ (fun i : Fin n => (0, 0, ((i.1 : ℝ) + 1) * δ)) :
+      SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ) : (Fin n → ℝ × ℝ × ℝ) → ℂ) ⊆
+      {x : Fin n → ℝ × ℝ × ℝ |
+        (∀ i, 0 < (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 < (x j).2.2} := by
+  let K : Set (Fin n → ℝ × ℝ × ℝ) :=
+    {x | (∀ i, δ ≤ (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 + δ ≤ (x j).2.2}
+  have hK_closed : IsClosed K := by
+    have hK_eq : K = (⋂ i, {x : Fin n → ℝ × ℝ × ℝ | δ ≤ (x i).2.2}) ∩
+        ⋂ i, ⋂ j, ⋂ (_ : i < j), {x : Fin n → ℝ × ℝ × ℝ | (x i).2.2 + δ ≤ (x j).2.2} := by
+      ext x
+      simp only [K, Set.mem_ofPred_eq, Set.mem_inter_iff, Set.mem_iInter]
+    rw [hK_eq]
+    exact (isClosed_iInter fun i => isClosed_le continuous_const (by fun_prop)).inter
+      (isClosed_iInter fun i => isClosed_iInter fun j => isClosed_iInter fun _ =>
+        isClosed_le (by fun_prop) (by fun_prop))
+  have hK_sub : K ⊆ {x : Fin n → ℝ × ℝ × ℝ |
+      (∀ i, 0 < (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 < (x j).2.2} := by
+    rintro x ⟨h1, h2⟩
+    exact ⟨fun i => lt_of_lt_of_le hδ (h1 i), fun i j hij => by linarith [h2 i j hij]⟩
+  refine (closure_minimal ?_ hK_closed).trans hK_sub
+  intro x hx
+  have hord : (x - fun i : Fin n => (0, 0, ((i.1 : ℝ) + 1) * δ)) ∈
+      {y : Fin n → ℝ × ℝ × ℝ |
+        (∀ i, 0 < (y i).2.2) ∧ ∀ i j, i < j → (y i).2.2 < (y j).2.2} := by
+    by_contra hnot
+    exact hx (hf _ hnot)
+  refine ⟨fun i => ?_, fun i j hij => ?_⟩
+  · have h1 := hord.1 i
+    change 0 < (x i).2.2 - ((i.1 : ℝ) + 1) * δ at h1
+    have hi : (1 : ℝ) ≤ (i.1 : ℝ) + 1 := by linarith [Nat.cast_nonneg (α := ℝ) i.1]
+    nlinarith
+  · have h2 := hord.2 i j hij
+    change (x i).2.2 - ((i.1 : ℝ) + 1) * δ < (x j).2.2 - ((j.1 : ℝ) + 1) * δ at h2
+    have hij' : (i.1 : ℝ) + 1 ≤ (j.1 : ℝ) := by exact_mod_cast hij
+    nlinarith
+
+/-- Smooth compact radial cutoffs converge to `g` in the Schwartz topology while shrinking
+`tsupport`. -/
+private lemma w11D3_cutoff_tendsto (n : ℕ) (g : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ) :
+    ∃ u : ℕ → SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ,
+      (∀ R, HasCompactSupport (u R : (Fin n → ℝ × ℝ × ℝ) → ℂ) ∧
+        tsupport (u R : (Fin n → ℝ × ℝ × ℝ) → ℂ) ⊆
+          tsupport (g : (Fin n → ℝ × ℝ × ℝ) → ℂ)) ∧
+      Filter.Tendsto u Filter.atTop (nhds g) := by
+  let E := Fin n → ℝ × ℝ × ℝ
+  let b : ContDiffBump (0 : E) := ⟨1, 2, zero_lt_one, one_lt_two⟩
+  let r : ℕ → ℝ := fun R => (R : ℝ) + 1
+  have hr_ge : ∀ R, (1 : ℝ) ≤ r R := fun R => by dsimp [r]; linarith [Nat.cast_nonneg (α := ℝ) R]
+  have hr_pos : ∀ R, 0 < r R := fun R => lt_of_lt_of_le zero_lt_one (hr_ge R)
+  let L : ℕ → (E →L[ℝ] E) := fun R => (r R)⁻¹ • ContinuousLinearMap.id ℝ E
+  have hL_norm : ∀ R, ‖L R‖ ≤ 1 := fun R => by
+    calc ‖L R‖ = |(r R)⁻¹| * ‖ContinuousLinearMap.id ℝ E‖ := norm_smul _ _
+      _ ≤ (r R)⁻¹ * 1 := by
+        rw [abs_of_nonneg (inv_nonneg.2 (hr_pos R).le)]
+        exact mul_le_mul_of_nonneg_left ContinuousLinearMap.norm_id_le (inv_nonneg.2 (hr_pos R).le)
+      _ ≤ 1 := by rw [mul_one]; exact inv_le_one_of_one_le₀ (hr_ge R)
+  let χ : ℕ → E → ℝ := fun R x => b (L R x)
+  have hχ_smooth : ∀ R, ContDiff ℝ (⊤ : ℕ∞) (χ R) := fun R =>
+    b.contDiff.comp (L R).contDiff
+  have hχ_comp : ∀ R, HasCompactSupport (χ R) := fun R => by
+    have hne : (r R)⁻¹ ≠ 0 := inv_ne_zero (hr_pos R).ne'
+    have heq : χ R = b ∘ Homeomorph.smulOfNeZero (r R)⁻¹ hne := rfl
+    rw [heq]
+    exact b.hasCompactSupport.comp_homeomorph (Homeomorph.smulOfNeZero (r R)⁻¹ hne)
+  have hu_comp : ∀ R, HasCompactSupport (fun x : E => χ R x • g x) := fun R =>
+    (hχ_comp R).smul_right
+  have hu_smooth : ∀ R, ContDiff ℝ (⊤ : ℕ∞) (fun x : E => χ R x • g x) := fun R =>
+    (hχ_smooth R).smul (g.smooth ⊤)
+  let u : ℕ → SchwartzMap E ℂ := fun R => (hu_comp R).toSchwartzMap (hu_smooth R)
+  refine ⟨u, fun R => ⟨hu_comp R, tsupport_smul_subset_right _ _⟩, ?_⟩
+  rw [(schwartz_withSeminorms ℝ E ℂ).tendsto_nhds _ g]
+  intro p ε hε
+  -- Uniform bound `M j` on `‖iteratedFDeriv ℝ j b y‖` for each `j`
+  have hb_bd : ∀ j : ℕ, ∃ M : ℝ, 0 ≤ M ∧ ∀ y : E, ‖iteratedFDeriv ℝ j (b : E → ℝ) y‖ ≤ M := by
+    intro j
+    have hcj : Continuous (fun y : E => ‖iteratedFDeriv ℝ j (b : E → ℝ) y‖) :=
+      (b.contDiff.continuous_iteratedFDeriv (mod_cast le_top)).norm
+    have hcompj : HasCompactSupport (fun y : E => ‖iteratedFDeriv ℝ j (b : E → ℝ) y‖) :=
+      (b.hasCompactSupport.iteratedFDeriv j).norm
+    obtain ⟨M, hM⟩ := hcj.bounded_above_of_compact_support hcompj
+    exact ⟨max M 0, le_max_right _ _, fun y => by
+      have hy := hM y
+      rw [Real.norm_of_nonneg (norm_nonneg _)] at hy
+      exact hy.trans (le_max_left _ _)⟩
+  choose M hM0 hMb using hb_bd
+  let B : ℕ → ℝ := fun j => if j = 0 then 1 else M j
+  have hB0 : ∀ j, 0 ≤ B j := fun j => by
+    by_cases hj : j = 0 <;> simp [B, hj, hM0]
+  have hχ_deriv : ∀ R j x, ‖iteratedFDeriv ℝ j (fun y : E => χ R y - 1) x‖ ≤ B j := by
+    intro R j x
+    by_cases hj : j = 0
+    · subst hj
+      rw [norm_iteratedFDeriv_zero, Real.norm_eq_abs]
+      simp only [B, ↓reduceIte, χ]
+      have h0 := b.nonneg (x := L R x)
+      have h1 := b.le_one (x := L R x)
+      exact abs_le.2 ⟨by linarith, by linarith⟩
+    · simp only [B, hj, ↓reduceIte]
+      have hsub : iteratedFDeriv ℝ j (fun y : E => χ R y - 1) x = iteratedFDeriv ℝ j (χ R) x := by
+        have h1 : iteratedFDeriv ℝ j (χ R - fun _ : E => (1 : ℝ)) x =
+            iteratedFDeriv ℝ j (χ R) x - iteratedFDeriv ℝ j (fun _ : E => (1 : ℝ)) x :=
+          congrFun (iteratedFDeriv_sub (i := j) ((hχ_smooth R).of_le (mod_cast le_top))
+            (contDiff_const (c := (1 : ℝ)).of_le (mod_cast le_top))) x
+        rw [show (fun y : E => χ R y - 1) = χ R - fun _ => (1 : ℝ) from rfl, h1,
+          iteratedFDeriv_const_of_ne hj, Pi.zero_apply, sub_zero]
+      rw [hsub]
+      have hcomp := (L R).iteratedFDeriv_comp_right (b.contDiff (n := ⊤)) x (i := j) (by simp)
+      change iteratedFDeriv ℝ j (χ R) x = _ at hcomp
+      rw [hcomp]
+      refine ((iteratedFDeriv ℝ j (b : E → ℝ) (L R x)).norm_compContinuousLinearMap_le _).trans ?_
+      have hprod : ∏ _ : Fin j, ‖L R‖ ≤ 1 := by
+        calc ∏ _ : Fin j, ‖L R‖ = ‖L R‖ ^ j := by simp
+          _ ≤ 1 ^ j := pow_le_pow_left₀ (norm_nonneg _) (hL_norm R) j
+          _ = 1 := one_pow j
+      calc ‖iteratedFDeriv ℝ j (b : E → ℝ) (L R x)‖ * ∏ _ : Fin j, ‖L R‖
+          ≤ M j * 1 := mul_le_mul (hMb j (L R x)) hprod (Finset.prod_nonneg fun _ _ => norm_nonneg _)
+            (hM0 j)
+        _ = M j := mul_one _
+  set C : ℝ := ∑ j ∈ Finset.range (p.2 + 1),
+    (p.2.choose j : ℝ) * B j * SchwartzMap.seminorm ℝ (p.1 + 1) (p.2 - j) g
+  have hC0 : 0 ≤ C := Finset.sum_nonneg fun j _ =>
+    mul_nonneg (mul_nonneg (Nat.cast_nonneg _) (hB0 j)) (apply_nonneg _ _)
+  have hlim : Filter.Tendsto (fun R : ℕ => C / r R) Filter.atTop (nhds 0) :=
+    tendsto_const_nhds.div_atTop
+      (Filter.tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)
+  filter_upwards [hlim.eventually (gt_mem_nhds hε)] with R hlt
+  refine lt_of_le_of_lt ?_ hlt
+  refine SchwartzMap.seminorm_le_bound ℝ p.1 p.2 _ (div_nonneg hC0 (hr_pos R).le) fun x => ?_
+  have hfun : ((u R - g : SchwartzMap E ℂ) : E → ℂ) = fun y => (χ R y - 1) • g y := by
+    ext y
+    change χ R y • g y - g y = (χ R y - 1) • g y
+    rw [sub_smul, one_smul]
+  rw [hfun]
+  by_cases hx : ‖x‖ < r R
+  · have hev : (fun y : E => (χ R y - 1) • g y) =ᶠ[nhds x] (fun _ => (0 : ℂ)) := by
+      refine Filter.mem_of_superset (Metric.isOpen_ball.mem_nhds (mem_ball_zero_iff.2 hx))
+        fun y hy => ?_
+      have hyL : L R y ∈ Metric.closedBall (0 : E) 1 := by
+        rw [mem_closedBall_zero_iff]
+        change ‖(r R)⁻¹ • y‖ ≤ 1
+        rw [norm_smul, Real.norm_of_nonneg (inv_nonneg.2 (hr_pos R).le), inv_mul_le_iff₀ (hr_pos R)]
+        exact (mem_ball_zero_iff.1 hy).le.trans (by rw [mul_one])
+      have hb1 : χ R y = 1 := b.one_of_mem_closedBall hyL
+      simp [hb1]
+    have h0 : iteratedFDeriv ℝ p.2 (fun y : E => (χ R y - 1) • g y) x = 0 := by
+      rw [(Filter.EventuallyEq.iteratedFDeriv (𝕜 := ℝ) hev p.2).eq_of_nhds]
+      have hzero : ∀ m : ℕ, iteratedFDeriv ℝ m (fun _ : E => (0 : ℂ)) x = 0 := by
+        intro m
+        cases m with
+        | zero =>
+          ext v
+          simp
+        | succ m =>
+          rw [iteratedFDeriv_const_of_ne (Nat.succ_ne_zero m)]
+          rfl
+      exact hzero p.2
+    rw [h0, norm_zero, mul_zero]
+    exact div_nonneg hC0 (hr_pos R).le
+  · push Not at hx
+    have hleib := norm_iteratedFDeriv_smul_le
+      ((hχ_smooth R).sub (contDiff_const (c := (1 : ℝ)))) (g.smooth ⊤) x (n := p.2) (by simp)
+    have hterm : ∀ j ∈ Finset.range (p.2 + 1),
+        ‖x‖ ^ p.1 * ((p.2.choose j : ℝ) * ‖iteratedFDeriv ℝ j (fun y : E => χ R y - 1) x‖ *
+          ‖iteratedFDeriv ℝ (p.2 - j) (g : E → ℂ) x‖) ≤
+          ((p.2.choose j : ℝ) * B j * SchwartzMap.seminorm ℝ (p.1 + 1) (p.2 - j) g) / r R := by
+      intro j _
+      have h1 : ‖x‖ ^ p.1 * ‖iteratedFDeriv ℝ (p.2 - j) (g : E → ℂ) x‖ ≤
+          SchwartzMap.seminorm ℝ (p.1 + 1) (p.2 - j) g / r R := by
+        rw [le_div_iff₀ (hr_pos R)]
+        calc ‖x‖ ^ p.1 * ‖iteratedFDeriv ℝ (p.2 - j) (g : E → ℂ) x‖ * r R
+            ≤ ‖x‖ ^ p.1 * ‖iteratedFDeriv ℝ (p.2 - j) (g : E → ℂ) x‖ * ‖x‖ :=
+              mul_le_mul_of_nonneg_left hx (mul_nonneg (by positivity) (norm_nonneg _))
+          _ = ‖x‖ ^ (p.1 + 1) * ‖iteratedFDeriv ℝ (p.2 - j) (g : E → ℂ) x‖ := by
+              rw [pow_succ]; ring
+          _ ≤ SchwartzMap.seminorm ℝ (p.1 + 1) (p.2 - j) g :=
+              SchwartzMap.le_seminorm ℝ (p.1 + 1) (p.2 - j) g x
+      calc ‖x‖ ^ p.1 * ((p.2.choose j : ℝ) * ‖iteratedFDeriv ℝ j (fun y : E => χ R y - 1) x‖ *
+              ‖iteratedFDeriv ℝ (p.2 - j) (g : E → ℂ) x‖)
+          = (p.2.choose j : ℝ) * ‖iteratedFDeriv ℝ j (fun y : E => χ R y - 1) x‖ *
+              (‖x‖ ^ p.1 * ‖iteratedFDeriv ℝ (p.2 - j) (g : E → ℂ) x‖) := by ring
+        _ ≤ (p.2.choose j : ℝ) * B j *
+              (SchwartzMap.seminorm ℝ (p.1 + 1) (p.2 - j) g / r R) := by
+            refine mul_le_mul (mul_le_mul_of_nonneg_left (hχ_deriv R j x) (Nat.cast_nonneg _))
+              h1 (mul_nonneg (by positivity) (norm_nonneg _))
+              (mul_nonneg (Nat.cast_nonneg _) (hB0 j))
+        _ = ((p.2.choose j : ℝ) * B j * SchwartzMap.seminorm ℝ (p.1 + 1) (p.2 - j) g) / r R := by
+            ring
+    calc ‖x‖ ^ p.1 * ‖iteratedFDeriv ℝ p.2 (fun y : E => (χ R y - 1) • g y) x‖
+        ≤ ‖x‖ ^ p.1 * ∑ j ∈ Finset.range (p.2 + 1),
+            (p.2.choose j : ℝ) * ‖iteratedFDeriv ℝ j (fun y : E => χ R y - 1) x‖ *
+              ‖iteratedFDeriv ℝ (p.2 - j) (g : E → ℂ) x‖ :=
+          mul_le_mul_of_nonneg_left hleib (by positivity)
+      _ = ∑ j ∈ Finset.range (p.2 + 1),
+            ‖x‖ ^ p.1 * ((p.2.choose j : ℝ) * ‖iteratedFDeriv ℝ j (fun y : E => χ R y - 1) x‖ *
+              ‖iteratedFDeriv ℝ (p.2 - j) (g : E → ℂ) x‖) := Finset.mul_sum _ _ _
+      _ ≤ ∑ j ∈ Finset.range (p.2 + 1),
+            ((p.2.choose j : ℝ) * B j * SchwartzMap.seminorm ℝ (p.1 + 1) (p.2 - j) g) / r R :=
+          Finset.sum_le_sum hterm
+      _ = C / r R := (Finset.sum_div _ _ _).symm
+
+/-- **Section 5.1 (compact ordered-test density in the Schwartz topology).**
+Every Schwartz function vanishing outside the open ordered cone `Ord n` lies in the
+Schwartz-topology closure of compactly supported smooth functions supported inside `Ord n`. -/
+theorem w11D3_schwartz_ord_mem_closure_compact (n : ℕ)
+    (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ)
+    (hf : ∀ x, x ∉ {x : Fin n → ℝ × ℝ × ℝ |
+      (∀ i, 0 < (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 < (x j).2.2} → f x = 0) :
+    f ∈ closure {g : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ |
+      HasCompactSupport (g : (Fin n → ℝ × ℝ × ℝ) → ℂ) ∧
+        tsupport (g : (Fin n → ℝ × ℝ × ℝ) → ℂ) ⊆ {x : Fin n → ℝ × ℝ × ℝ |
+          (∀ i, 0 < (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 < (x j).2.2}} := by
+  rw [← closure_closure]
+  refine mem_closure_of_tendsto (w11D3_shift_tendsto n f) (Filter.Eventually.of_forall fun m => ?_)
+  set δ : ℝ := 1 / ((m : ℝ) + 1)
+  have hδ : 0 < δ := by positivity
+  have hsh_eq : (fun i : Fin n => ((0 : ℝ), (0 : ℝ), ((i.1 : ℝ) + 1) / ((m : ℝ) + 1))) =
+      (fun i : Fin n => ((0 : ℝ), (0 : ℝ), ((i.1 : ℝ) + 1) * δ)) := by
+    funext i
+    simp [δ, div_eq_mul_inv]
+  set g := f.compSubConstCLM ℂ (fun i : Fin n => (0, 0, ((i.1 : ℝ) + 1) / ((m : ℝ) + 1)))
+  have hg_eq : g = f.compSubConstCLM ℂ (fun i : Fin n => (0, 0, ((i.1 : ℝ) + 1) * δ)) :=
+    congrArg (fun v => f.compSubConstCLM ℂ v) hsh_eq
+  have hts : tsupport (g : (Fin n → ℝ × ℝ × ℝ) → ℂ) ⊆ {x : Fin n → ℝ × ℝ × ℝ |
+      (∀ i, 0 < (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 < (x j).2.2} := by
+    rw [hg_eq]
+    exact w11D3_shift_tsupport_subset n f hf δ hδ
+  obtain ⟨u, hu_supp, hu_lim⟩ := w11D3_cutoff_tendsto n g
+  exact mem_closure_of_tendsto hu_lim (Filter.Eventually.of_forall fun R =>
+    ⟨(hu_supp R).1, (hu_supp R).2.trans hts⟩)
+
+/-- **Section 5.1 (Hilbert-space density of compact ordered tests from Schwartz ordered tests).**
+Pushes `w11D3_schwartz_ord_mem_closure_compact` through the Schwartz continuity of `P_ord n`. -/
+theorem w11D3_compact_ordered_density_from_schwartz
+    {H : Type} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (P_ord : ∀ n : ℕ, ((Fin n → ℝ × ℝ × ℝ) → ℂ) → H) :
+    let Ord : ∀ n : ℕ, Set (Fin n → ℝ × ℝ × ℝ) := fun _ =>
+      {x | (∀ i, 0 < (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 < (x j).2.2}
+    let OrdTest : ∀ n : ℕ, ((Fin n → ℝ × ℝ × ℝ) → ℂ) → Prop := fun n f =>
+      ContDiff ℝ (⊤ : ℕ∞) f ∧ HasCompactSupport f ∧ tsupport f ⊆ Ord n
+    closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ),
+      (∀ x, x ∉ Ord n → f x = 0) ∧ v = P_ord n f} : Set H) = Set.univ →
+    (∀ n : ℕ, ContinuousOn (fun f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ => P_ord n f)
+      {f | ∀ x, x ∉ Ord n → f x = 0}) →
+    closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
+      OrdTest n f ∧ v = P_ord n f} : Set H) = Set.univ := by
+  intro Ord OrdTest hdense hcont
+  refine Set.eq_univ_of_univ_subset ?_
+  rw [← hdense, ← Submodule.topologicalClosure_coe, ← Submodule.topologicalClosure_coe]
+  refine Submodule.topologicalClosure_minimal _ (Submodule.span_le.2 ?_)
+    (Submodule.isClosed_topologicalClosure _)
+  rintro v ⟨n, f, hf, rfl⟩
+  rw [Submodule.topologicalClosure_coe, mem_closure_iff_nhds]
+  intro W hW
+  have hmem := w11D3_schwartz_ord_mem_closure_compact n f hf
+  have hpre : (fun g : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ => P_ord n g) ⁻¹' W ∈
+      nhdsWithin f {g : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ | ∀ x, x ∉ Ord n → g x = 0} :=
+    hcont n f hf hW
+  rw [mem_nhdsWithin] at hpre
+  obtain ⟨U, hUopen, hfU, hUW⟩ := hpre
+  obtain ⟨g, hgU, hgcomp, hgts⟩ := mem_closure_iff.1 hmem U hUopen hfU
+  have hgS : ∀ x, x ∉ Ord n → g x = 0 := fun x hx =>
+    image_eq_zero_of_notMem_tsupport fun h => hx (hgts h)
+  exact ⟨P_ord n g, hUW ⟨hgU, hgS⟩, Submodule.subset_span ⟨n, g, ⟨g.smooth ⊤, hgcomp, hgts⟩, rfl⟩⟩
+
 /-- **Section 5, Joining Lemma D3 (W9: density, inner products, and shifts of separate time-ordered
-tests from `c1–c4` and `d1–d2`, proving `P984–989` without Schwartz topology or kernel theorem).**
-Standalone local-premise lemma: takes ONLY clauses `c1–c4` and `d1–d2` of Input 1! -/
+tests from Schwartz ordered-test density, Schwartz continuity of `P_ord`, and `c1–c4`, `d1–d2`).**
+Standalone local-premise lemma: discharges §5.1 compact ordered-test density from Schwartz ordered
+tests, then derives separate-test density and inner-product/shift identities. -/
 theorem sec5_D3_W9_separate_ordered_tests_density_proof
     (Q : @MeasureTheory.Measure (((ℝ × ℝ × ℝ) → ℝ) → ℝ) MeasurableSpace.pi)
     [@MeasureTheory.IsProbabilityMeasure (((ℝ × ℝ × ℝ) → ℝ) → ℝ) MeasurableSpace.pi Q]
@@ -411,13 +810,15 @@ theorem sec5_D3_W9_separate_ordered_tests_density_proof
       {x | (∀ i, 0 < (x i).2.2) ∧ ∀ i j, i < j → (x i).2.2 < (x j).2.2}
     let OrdTest : ∀ n : ℕ, ((Fin n → ℝ × ℝ × ℝ) → ℂ) → Prop := fun n f =>
       ContDiff ℝ (⊤ : ℕ∞) f ∧ HasCompactSupport f ∧ tsupport f ⊆ Ord n
-    -- (c1-c4) Hilbert space as completion of time-ordered joint compact tests
+    -- (c1-c4) Hilbert space as completion of Schwartz ordered tests, continuous in Schwartz topology
     P_ord 0 (fun _ => (1 : ℂ)) = Ω →
     (∀ (n : ℕ) (a b : ℂ) (f g : (Fin n → ℝ × ℝ × ℝ) → ℂ),
       OrdTest n f → OrdTest n g →
       P_ord n (fun x => a * f x + b * g x) = a • P_ord n f + b • P_ord n g) →
-    closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
-      OrdTest n f ∧ v = P_ord n f} : Set H) = Set.univ →
+    closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ),
+      (∀ x, x ∉ Ord n → f x = 0) ∧ v = P_ord n f} : Set H) = Set.univ →
+    (∀ n : ℕ, ContinuousOn (fun f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ => P_ord n f)
+      {f | ∀ x, x ∉ Ord n → f x = 0}) →
     (∀ (k n : ℕ) (g : (Fin k → ℝ × ℝ × ℝ) → ℂ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
       OrdTest k g → OrdTest n f →
       @inner ℂ H _ (P_ord k g) (P_ord n f) =
@@ -453,7 +854,10 @@ theorem sec5_D3_W9_separate_ordered_tests_density_proof
         R_t t (p_ord L') = p_ord (L'.map (fun f x => f (trans3 (0, 0, t) x)))) ∧
       (∀ (a : ℝ × ℝ) (L' : List ((ℝ × ℝ × ℝ) → ℝ)), IsOrderedList L' →
         U (a.1, a.2, 0) (p_ord L') = p_ord (L'.map (fun f x => f (trans3 (a.1, a.2, 0) x)))) := by
-  intro refl3 trans3 IsTest IsPosTest IsOrderedList NC Ord OrdTest hc1 hlin hc2 hc3 hc4R hc4U hd1 hd2
+  intro refl3 trans3 IsTest IsPosTest IsOrderedList NC Ord OrdTest hc1 hlin hc2S hc2Cont hc3 hc4R hc4U hd1 hd2
+  have hc2 : closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
+      OrdTest n f ∧ v = P_ord n f} : Set H) = Set.univ :=
+    w11D3_compact_ordered_density_from_schwartz P_ord hc2S hc2Cont
   let p_ord : List ((ℝ × ℝ × ℝ) → ℝ) → H := fun L =>
     P_ord L.length (fun x => ∏ i, ((L.get i (x i) : ℝ) : ℂ))
   -- separate products of ordered lists are time-ordered joint tests

@@ -12,19 +12,15 @@ public import Mathlib.Topology.ContinuousMap.Bounded.Basic
 /-! # Stable particles and scattering states in the 3D Ising scaling limit
 
 One theorem of *Stable Particles and Scattering States Proven in the 3D Ising Scaling Limit*
-(doi:10.5281/zenodo.25438635), at the end of this file. Before it stand all definitions, then its
-eleven hypotheses and its conclusion, each as a definition with a name. The file imports only
-Mathlib. The proof is in the library, which `RegistrySolution.lean` imports. All hypotheses are
-results of these sources. The first three are earlier papers of the same author:
-[Hot] doi:10.5281/zenodo.25438018; [Mag] Hexagon 2612.03270v2; [Therm] Hexagon 2612.03280v1;
-[Huang] Hexagon 2612.02399v2; [DSS] Ding, Song, Sun, arXiv:2107.09243v3; [ADS] Aizenman,
-Duminil-Copin, Sidoravicius, arXiv:1311.1937v3; Griffiths' inequalities (1967); Kolmogorov's
-extension theorem; [Fröhlich] Ann. Inst. H. Poincaré A 21 (1974), 271-317; the joint spectral
-theorem (Bekka, de la Harpe, arXiv:1912.07262); [BDW] Biermé, Durieu, Wang, arXiv:1706.09326v1.
-
-Conventions: the third coordinate of `ℝ × ℝ × ℝ` is Euclidean time, and for momenta it is the
-energy. A random field is a probability law on the functions `ω : ((ℝ × ℝ × ℝ) → ℝ) → ℝ` of a test
-function, with the product sigma-algebra. -/
+(doi:10.5281/zenodo.25438635), at the end of this file, preceded by all definitions, eleven
+hypotheses, and conclusion. The file imports only Mathlib; `RegistrySolution.lean` proves it from
+the library. All hypotheses are cited results (the first three are earlier papers of the same
+author): [Hot] doi:10.5281/zenodo.25438018; [Mag] Hexagon 2612.03270v2; [Therm] Hexagon
+2612.03280v1; [Huang] Hexagon 2612.02399v2; [DSS] arXiv:2107.09243v3; [ADS] arXiv:1311.1937v3;
+Griffiths' inequalities (1967); Kolmogorov's extension theorem; [Fröhlich] Ann. Inst. H. Poincaré A
+21 (1974), 271-317 (with Osterwalder-Schrader I, 1973); SNAG (arXiv:1912.07262); [BDW]
+arXiv:1706.09326v1. Conventions: the third coordinate of `ℝ × ℝ × ℝ` is Euclidean time (energy for
+momenta), and a random field is a law on `((ℝ × ℝ × ℝ) → ℝ) → ℝ` with the product sigma-algebra. -/
 
 @[expose] public noncomputable section
 
@@ -575,12 +571,14 @@ def FroehlichReconstruction : Prop :=
          ∫ k : ℝ × ℝ × ℝ, Complex.exp (Complex.I * ((mink k a : ℝ) : ℂ)) ∂ν) →
        ∀ t : ℝ, 0 ≤ t → @inner ℂ H _ ψ (R_t t ψ) =
          ((∫ k : ℝ × ℝ × ℝ, Real.exp (-t * k.2.2) ∂ν : ℝ) : ℂ)) ∧
-     -- the vectors `P_ord n f` of time-ordered tests have a dense complex linear span
+     -- the vectors `P_ord n f` of Schwartz time-ordered tests have dense span and depend continuously on `f`
      P_ord 0 (fun _ => (1 : ℂ)) = Φ [] ∧
      (∀ (n : ℕ) (a b : ℂ) (f g : (Fin n → ℝ × ℝ × ℝ) → ℂ), OrdTest n f → OrdTest n g →
        P_ord n (fun x => a * f x + b * g x) = a • P_ord n f + b • P_ord n g) ∧
-     closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
-       OrdTest n f ∧ v = P_ord n f} : Set H) = Set.univ ∧
+     closure (Submodule.span ℂ {v : H | ∃ (n : ℕ) (f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ),
+       (∀ x, x ∉ Ord n → f x = 0) ∧ v = P_ord n f} : Set H) = Set.univ ∧
+     (∀ n : ℕ, ContinuousOn (fun f : SchwartzMap (Fin n → ℝ × ℝ × ℝ) ℂ => P_ord n f)
+       {f | ∀ x, x ∉ Ord n → f x = 0}) ∧
      (∀ (k n : ℕ) (g : (Fin k → ℝ × ℝ × ℝ) → ℂ) (f : (Fin n → ℝ × ℝ × ℝ) → ℂ),
        OrdTest k g → OrdTest n f →
        @inner ℂ H _ (P_ord k g) (P_ord n f) = ∫ y : Fin k → ℝ × ℝ × ℝ, ∫ x : Fin n → ℝ × ℝ × ℝ,
