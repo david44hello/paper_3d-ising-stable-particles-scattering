@@ -1,13 +1,15 @@
 version: v0.4
 project:
   name: >-
-    Stable particles and scattering states in the 3D Ising scaling limit, from cited results
+    Stable particles and scattering states in the 3D Ising scaling limit, from cited results and one §5.1 density input
   description: >-
     One compared theorem states Theorems 1.1(a)-(e), 2.1 and 3.1 and Propositions 5.3 and 5.4 of the source
     paper, scattering included, for the scaling limits of the nearest-neighbor Ising model on the cubic
-    lattice. It is conditional: eight blocks of cited results and three cited general theorems stand as
+    lattice. It is conditional: eight blocks of cited results and three general-theorem inputs stand as
     hypotheses, each written out in a definition with a name, and three of the sources are earlier papers of
-    the same author.
+    the same author. Along with cited results, Lean assumes in Input 1 that compactly supported joint tests
+    at strictly ordered positive times have dense span (§5.1); it then proves density for products of
+    separate tests.
     Theorem 4.1 and Lemmas 4.2, 4.3, 4.4 and 5.2 are not part of the compared theorem. The library in this
     package proves them from the same hypotheses, without the finite fourth moments in block (4). The two regimes are the approach to the critical
     temperature from above at a fixed scaled magnetic field, and the critical temperature with a scaled
@@ -148,8 +150,9 @@ sources:
     Annales de l'Institut Henri Poincare A 21 (1974), 271-317. Source of input 1 (Theorem 2.6 with its
     Remark), the reconstruction of the quantum theory from the Euclidean field. The theorem is printed for
     d = 2 and used for d = 3, because page 273 says that the results of Sections 1 and 2 do not depend on d.
-    Each clause of input 1 is printed there or is one textbook step from what is printed there.
-    WHAT_TO_READ.md lists these steps.
+    Along with the printed clauses and standard consequences, Input 1 assumes that compactly supported joint
+    tests at strictly ordered positive times have dense span (§5.1); Lean then proves density for products of
+    separate tests. WHAT_TO_READ.md lists each clause.
 - title: Unitary representations of groups, duals, and characters
   authors: [Bachir Bekka, Pierre de la Harpe]
   id: arXiv:1912.07262v1
@@ -183,7 +186,8 @@ related_formalizations:
   note: >-
     The Lean files published with version 2 of the same paper. They prove 36 theorems, and their versions of
     the ten numbered results assume abstract interfaces. The library in this package has 208 theorems and
-    derives the ten numbered results from cited results only.
+    derives the ten numbered results from cited results together with the §5.1 compact joint-test density
+    clause in Input 1.
 prover:
   name: Lean
   version: v4.35.0
@@ -206,11 +210,12 @@ artifacts:
   frozen_manifest: FROZEN_STATEMENTS_SHA256SUMS
 summary:
   title: >-
-    Stable particles and scattering states in the 3D Ising scaling limit, from cited results
+    Stable particles and scattering states in the 3D Ising scaling limit, from cited results and one §5.1 density input
   abstract: >-
     A Lean 4 proof that the massive scaling limits of the three-dimensional Ising model contain stable
-    particles and their scattering states, conditional on cited results that stand as hypotheses. For the
-    approach to the critical temperature from above, and for the critical temperature with a magnetic field,
+    particles and their scattering states, conditional on cited results and one §5.1 compact joint-test
+    density clause in Input 1 that stand as hypotheses (Lean then proves density for products of separate
+    tests). For the approach to the critical temperature from above, and for the critical temperature with a magnetic field,
     the rescaled lattice fields converge to a field that is not Gaussian. It reconstructs a local
     relativistic quantum theory with a unique vacuum and a mass gap m > 0. Below 2m there are only isolated
     masses of finite multiplicity, up to possible accumulation at 2m. The covariance has a positive residue
@@ -265,7 +270,7 @@ review:
 alignment:
   namespace: IsingStableParticles
   statements:
-  - source: "Theorem 1.1(a)-(e), Theorem 2.1, Theorem 3.1, Proposition 5.3 and Proposition 5.4, proved given hypotheses (1)-(8) and inputs 1-3, which are cited results. Clauses (I-0), (I), (I-b), (I-c): the Ising laws and Theorem 2.1. (II): Theorem 3.1. (G1), (G2), (G3): Theorem 1.1(a). (G5): Theorem 1.1(b) and Proposition 5.3. (G6): Theorem 1.1(c). (G7): Proposition 5.4. (G8): Theorem 1.1(d). (G9): Theorem 1.1(e)."
+  - source: "Theorem 1.1(a)-(e), Theorem 2.1, Theorem 3.1, Proposition 5.3 and Proposition 5.4, proved given hypotheses (1)-(8) and inputs 1-3 (cited results, with Input 1 also assuming dense span of compactly supported joint tests at strictly ordered positive times from §5.1; Lean proves density for products of separate tests). Clauses (I-0), (I), (I-b), (I-c): the Ising laws and Theorem 2.1. (II): Theorem 3.1. (G1), (G2), (G3): Theorem 1.1(a). (G5): Theorem 1.1(b) and Proposition 5.3. (G6): Theorem 1.1(c). (G7): Proposition 5.4. (G8): Theorem 1.1(d). (G9): Theorem 1.1(e)."
     lean: IsingStableParticles.stable_particles_and_scattering_from_cited_results
     module: RegistryChallenge
     status: proved
