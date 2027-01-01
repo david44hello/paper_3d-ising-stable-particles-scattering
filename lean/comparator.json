@@ -1,0 +1,16 @@
+{
+  "challenge_module": "RegistryChallenge",
+  "solution_module": "RegistrySolution",
+  "definition_names": [],
+  "theorem_names": [
+    "IsingStableParticles.stable_particles_and_scattering_from_cited_results",
+    "IsingStableParticles.zmod_one_ne_zero_of_ge",
+    "IsingStableParticles.prod_neZero_of_pos"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}

@@ -1,0 +1,25 @@
+Copyright (C) Dave Goel 2026--now.
+
+The new material in this snapshot is licensed under CC-BY-NC-SA-4.0 as set out in LICENSE. Earlier grants remain in force.
+
+The original Lean sources and scripts remain under the Apache License, Version 2.0. See third_party/Apache-2.0.txt for the full text. The expanded comparison in lean/RegistryChallenge.lean, lean/RegistrySolution.lean and lean/IsingStableParticles/Defs/Registry.lean now includes the results on tori and flat packets from the existing library. Original code and text carried forward into these files retain their earlier grant. Other edits to Lean files concern comments only.
+
+The following files have only comment changes. The original proof code keeps its Apache terms. For the Apache license named in earlier headers, see third_party/Apache-2.0.txt.
+
+lean/IsingStableParticles/Defs/PaperInterfaces.lean
+lean/IsingStableParticles/Paper/Statements.lean
+lean/IsingStableParticles/Paper/StatementsPart1.lean
+lean/IsingStableParticles/Proofs/Wave10Group1Closing.lean
+lean/IsingStableParticles/Proofs/Wave10Group1Step5SymmShortDist.lean
+lean/IsingStableParticles/Proofs/Wave10MasterTheoremF.lean
+lean/IsingStableParticles/Proofs/Wave11MasterTheoremG.lean
+lean/IsingStableParticles/Proofs/Wave11Step14BoostCov.lean
+lean/IsingStableParticles/Proofs/Wave11SplitRD3.lean
+lean/IsingStableParticles/Proofs/Wave11SplitRD5.lean
+lean/IsingStableParticles/Proofs/Wave4MainClosures.lean
+lean/IsingStableParticles/Proofs/Wave6WickDescentAndResolvent.lean
+
+The same prior grant applies to the other unchanged files under lean/ and all material carried forward from these public revisions, including the text of the claim map and reading guide. The documentation now distinguishes earlier grants from the license covering new material. The registry metadata reflects this distinction.
+
+https://github.com/david44hello/paper_3d-ising-stable-particles-scattering/tree/e7968a5974f97bf31de37579bb004d203312142a
+https://github.com/david44hello/paper_3d-ising-stable-particles-scattering/tree/0ce5af3351272d61fccbd4eb0cae00fdfd69ffb6/lean
